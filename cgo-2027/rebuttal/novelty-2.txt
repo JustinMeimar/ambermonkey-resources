@@ -1,0 +1,36 @@
+
+We agree with both authors that JIT code caching,
+sharing, and reuse are established techniques. There
+
+
+
+```ai
+
+We agree that code caching, relocation, and assembler-level interception are
+established techniques. Our novelty claim concerns the extent to which a
+fixed native-code corpus can generalize to unseen guest workloads, and the
+implications for restricted execution in browsers.
+
+The central finding is that reuse depends strongly on artifact granularity
+and representation. Whole guest functions show limited recurrence, whereas a
+deployment corpus containing 1,757 CacheIR stub bodies serves at least 99.6%
+of IC compilation requests across the held-out workloads. SpiderMonkey’s
+existing structured CacheIR representation and separation of code from
+per-site data make this reuse possible. Our contribution is to characterize
+and demonstrate its effectiveness across workloads, rather than to claim
+those underlying designs as new.
+
+The performance results establish why this finding matters: IC bodies
+account for 87% and 93% of the improvement over interpretation on
+Speedometer and Octane, respectively. On Speedometer, the fixed deployment
+image achieves 1.63× interpreter-only throughput and 61% of default
+tiered-JIT throughput without guest-triggered compilation or advance
+knowledge of the evaluated applications.
+
+These results offer a perspective on how granularity and code representation
+affect practical AOT coverage: substantial runtime specialization can be
+provisioned ahead of time even for previously unseen browser workloads. We
+will sharpen this contribution in the paper and clarify its relationship to
+prior code-reuse mechanisms and PBL/Weval’s pre-collected IC corpora.
+
+```

@@ -1,0 +1,202 @@
+CGO 2027 Paper #625 Reviews and Comments
+===========================================================================
+Paper #625 Generating Reusable Ahead-of-Time Artifacts from a Production
+JavaScript Just-in-Time Compiler
+
+
+Review #625A
+===========================================================================
+
+Overall Merit
+-------------
+4. Accept
+
+Reviewer expertise
+------------------
+2. Knowledgeable
+
+Paper summary
+-------------
+The paper introduces AmberMonkey, an extension of SpiderMonkey that generates reusable ahead-of-time (AOT) native code from the existing JIT code generators. The key observation is that inline cache stub bodies recur across workloads. To make the generated code reusable across processes, AmberMonkey intercepts absolute pointers at the shared assembler level and replaces them with loads through a per-runtime Runtime Indirection Table (RIT).
+
+Reasons to accept
+-----------------
++ Important and timely problem
++ Simple  idea that reuses the existing code generators 
++ Real implementation in a production browser
++ Well written paper
+
+Areas of improvement
+--------------------
+- Missing experimental comparison against the closest prior work, the Portable Baseline Interpreter (PBL) with AOT ICs
+- Evaluation only on a single architecture
+
+Detailed Feedback for Authors
+-----------------------------
+Thank you for your submission and the opportunity to review the paper.
+I enjoyed reading the paper. The idea of making the existing JIT generators produce reusable AOT artifacts by intercepting pointers at the assembler level is elegant and practical.
+
+I have a questions which probably stems from lacking background.
+As far as I understand the generators still run at the runtime and they are also susceptible to the attacks that your solutions try to address. How do you address this challenge? (if it is a challenge).
+
+Also, why you did not do any comparisons with PBL?
+
+Consider this paper as a Distinguished Paper Award?
+---------------------------------------------------
+1. No
+
+
+
+Review #625B
+===========================================================================
+
+Overall Merit
+-------------
+2. Weak reject
+
+Reviewer expertise
+------------------
+3. Expert
+
+Paper summary
+-------------
+The paper presents a way to cache baseline JIT compilation artifacts of the FireFox JavaScript compiler. The focus and biggest gain is from the caching of compiled inline cache stubs.
+
+Reasons to accept
+-----------------
+JavaScript performance is highly relevant, and reducing compilation overhead reduces attack surface and power consumption.
+
+Areas of improvement
+--------------------
+Really only the inline cache part of the paper is improving performance, and also most of the paper text focuses on that.
+
+It is not clear why profiling is necessary for IC caching, i.e., while it is not possible (or even better) to pre-compile IC stubs based on heuristics.
+
+Compiled code caching, and making compiled code VM-independent, is not novel.
+
+Detailed Feedback for Authors
+-----------------------------
+Caching and charing of JIT compiled code is not a novel optimization, it has been implemented for many VMs before. The paper does not make it clear what is new and different in SpiderMonkey. The paper provides a good bit of interesting implementation details (sometimes even too detailed), but I am missing the academic aspects of a paper: why were design decisions taken? What is different and better compared to prior art?
+
+The paper contains two optimizations that are pretty orthogonal: caching or compiled inline caches and caching of baseline compiled bodies. IC caching makes sense. But the paper never justifies how compilation of baseline compiled methods can be beneficial. Except for some builtin functions, it is not likely that there is any overlap in user code between web pages. Table 3 confirms that.
+
+And for IC caching, how much coverage would be possible with a simple heuristic-based pre-generation, i.e., instead of using reference workloads to determine CacheIR, just pre-compile the most common patterns (which the compiler developers certainly are aware of)? Considering that the size if that pre-compiled is likely not large, even more patterns could be compiled. I do not really see the need to frame this problem as a profile-guided optimization that requires training runs.
+
+With all that taken together, the argument of Section 2.1 that this paper helps against JIT compiler vulnerabilities is pretty weak, and should maybe be dropped completely from the paper.
+
+Evaluation - Figure 5: What is the difference between "interpreter only" and "AmberMonkey-Empty", and why does it lead to such a big slowdown (half the speed or even less for some Octane benchmarks)?
+
+The evaluation does not compare at all with optimized JIT compilation (which AmberMonkey cannot cache). What is the performance loss?
+
+Minor:
+* Please do not use logarithmic axes. 
+* Section 5.2.1: Here the paper is really getting into minor implementation details that can be dropped.
+
+Consider this paper as a Distinguished Paper Award?
+---------------------------------------------------
+1. No
+
+
+
+Review #625C
+===========================================================================
+
+Overall Merit
+-------------
+3. Conditional accept
+
+Reviewer expertise
+------------------
+3. Expert
+
+Paper summary
+-------------
+This paper presents a technique for improving the performance of a JavaScript engine when it has been configured to disable runtime code generation (i.e. no JIT, no custom ICs). The technique relies on pre-compiling all the important IC stubs (CacheIR sequences in the case of SpiderMonkey) as well as baseline code for shared libraries and/or benchmarks. For this, it relies on strategic changes to the assembler layer, specific design of runtime datastructures (indirections) for runtime values, and matching compilation requests dynamically.
+
+The results are pretty good on standard benchmarks, allowing the VM to achieve an appreciable fraction of its baseline performance without any code generation. When benchmark code is included, the performance approaches baseline compilation.
+
+Reasons to accept
+-----------------
+The paper is well-written and easy to read. It's well-motivated, explained, and the technique makes sense. The performance results for modes where only CacheIR stubs are compiled and shared routines (e.g. Array and other JS runtime things) is pretty good. This could be a shipping configuration for the VM that could potentially out-perform the baseline.
+
+Putting relocation into the assembler level and hooking up this "cache" via compilation requests is quiet elegant and results in few lines of code changed. That's a nice architectural choice but isn't a strong research result. Good engineering but difficult to argue for novelty.
+
+Areas of improvement
+--------------------
+The main idea isn't new and goes back to some of the very first VMs (e.g. Smalltalk) that used images with snapshots containing compiled code. The idea of intercepting code generation at the macro assembler layer and introducing a relocation mechanism is even older; this part of the paper doesn't present any novel techniques. The approach of compiling CacheIR is perhaps a system-specific nuance that is of debatable novelty.
+
+The paper's experiments establish that SpiderMonkey's performance is surprisingly good in this scenario, but it doesn't put the performance in context. Moreover, one issue is that AmberMonkey alone (without Oracle) gets only 9.9% of the default (of SM) and V8's JITless gets 7.8% (of V8's). This is already comparable ballpark performance, which I suspect is due to V8 having data-driven ICs rather than CacheIR stubs that need compilation.
+
+There are no inter-engine comparisons. Though fraught with issues, this work is really not complete without putting the performance in context.
+
+What about JSC? It also has a mode where it runs with only LLInt.
+
+What about comparing to Hop? I think those benchmark numbers would be due diligence as well.
+
+The paper doesn't mention V8's custom snapshots, which allow building an entire script into the engine. It should compare against V8 in a mode where benchmarks are compiled into a custom snapshot. Again; these numbers help provide context to how well the system performs.
+
+It would also be good to have an idea how much time the VM spends in various parts of code; in the interpreter, in ICs, in the compiler(s), runtime, etc. That also would put this work into context.
+
+Detailed Feedback for Authors
+-----------------------------
+I support conditional acceptance of this paper because it targets an important system, seems complete (i.e. covers the entire system and language), is elegant, and gives good results.
+
+However, for this paper to be accepted I think it needs more experiments as I outlined above. The performance picture is incomplete without doing direct engine comparisons, not just experiments comparing different configurations of one engine to itself. This is fraught in the JS space but can be suitably controlled. IMHO it's important for the literature record to make these measurements on a change of this kind.
+
+Consider this paper as a Distinguished Paper Award?
+---------------------------------------------------
+1. No
+
+
+
+Review #625D
+===========================================================================
+
+Overall Merit
+-------------
+3. Conditional accept
+
+Reviewer expertise
+------------------
+2. Knowledgeable
+
+Paper summary
+-------------
+Restricted execution forbids guest-triggered just-in-time (JIT) compilation, in which the running JavaScript triggers machine-code generation, because it gives attacker-controlled inputs a direct path to native instructions. SpiderMonkey, Firefox's engine, has a Baseline tier below its optimizing Ion compiler: the generated Baseline Interpreter and Baseline-compiled function bodies, or Baseline bodies. Both rely on inline caches (ICs), whose specializations are written in CacheIR, an intermediate representation, and lowered to native CacheIR stub bodies. AmberMonkey runs these existing generators during a trusted build and ships their output as a fixed ahead-of-time (AOT) image. A request the image covers then installs the stored artifact, and any other is interpreted.
+
+Generated code normally embeds process-local addresses, which the paper calls JIT code coupling. AmberMonkey removes this coupling in the shared assembler beneath the generators: linker-visible symbols become linker relocations, rebindable runtime references go through a per-runtime Runtime Indirection Table (RIT), and artifacts that embed ephemeral identities, chiefly Shapes (object-layout descriptors), are rejected. The paper then evaluates the approach in two ways. First, stub bodies collected from a training set of page loads serve at least 99.6% of IC attachment requests on held-out workloads. Second, on Speedometer 3.1, AmberMonkey reaches 1.63 times the interpreter-only throughput and 61% of default tiered-JIT throughput, while an oracle corpus of every body a workload encounters, called AM-Oracle, performs comparably to the Baseline JIT.
+
+Reasons to accept
+-----------------
+- The paper addresses a relevant problem for browser engines: restricted execution forbids generating machine code at run time, which costs JavaScript performance, and the paper shows how much of that loss can be recovered without lifting the restriction.
+- The approach is practical because it reuses SpiderMonkey's existing Baseline and CacheIR generators unchanged, moving their output to build time and removing JIT code coupling in the shared assembler. It is integrated into production Firefox, including garbage collection, debugging and profiling, and passes Test262.
+- The evaluation is careful: coverage is measured on held-out workloads, and the costs, indirection overhead, executable-code memory and package size, are reported alongside the gains.
+
+Areas of improvement
+--------------------
+- All gains are measured against Interpreter only, not against the Portable Baseline Interpreter (PBL), which executes bytecode and CacheIR without run-time code generation, or the run-time-generated Baseline Interpreter.
+- Section 8 misdescribes Weval's IC corpus and omits two JavaScript rebinding precedents: Jeon and Choi (J. Web Eng. 2012) and Zhuykov and Sharygin (Proc. ISP RAS 2015).
+- The four CVEs are not identified, and the security benefit over disabling only Ion is not established.
+- How AM-Oracle binds recorded guest Baseline bodies to a loading process is not explained.
+- Every throughput result comes from builds without profile-guided or link-time optimization.
+
+Detailed Feedback for Authors
+-----------------------------
+1. Controls. Table 2's only restricted baseline is Interpreter only, although the paper calls PBL, which interprets CacheIR without run-time code generation, its most direct prior work. Without PBL, the ablation cannot separate IC specialization from native execution of CacheIR stub bodies, and the case for native AOT bodies rests on that comparison. The run-time-generated Baseline Interpreter is also missing, so the cost relative to that tier is unmeasured. The ablations remain useful, and the oracle result is correctly labeled as a net effect. I would ask for both controls, at least for Octane 2.0 in the shell with other execution policies matched.
+
+2. Positioning. Section 8 says that Weval works "after obtaining guest bytecode", but that holds only for its application compilation, not for its pre-collected IC corpus. The section also omits two JavaScript rebinding precedents: Jeon and Choi patch helper addresses on reload, and Zhuykov and Sharygin relink saved Baseline code for a known program. The held-out corpus characterization and the native integration remain contributions. I would ask the authors to correct the Weval contrast, to distinguish both precedents from capture into a fixed image, and to compare with PBL's test-suite corpus at matched versions.
+
+3. Security objective. Section 2.1 counts four Baseline or CacheIR root causes among 45 CVE entries without naming them. AmberMonkey removes guest-triggered native compilation but keeps the observation-driven composition of CacheIR operations and per-site stub data. CVE-2025-14325, for instance, lies in `SetPropIRGenerator::tryAttachAddSlotStub`, which AmberMonkey retains; whether it is one of the four is unknown. The security gain over disabling only Ion, which costs substantially less throughput, is not established. The retained WebAssembly compilation, deterministic trampolines and instrumentation patching also limit compatibility with policies that forbid allocating or modifying executable memory, such as V8's JITless mode. I would ask the authors to map the four CVEs to removed and retained operations and to state the WebAssembly policy.
+
+4. The introduction uses "AOT corpus" before defining it. A sentence stating what the corpus contains, how it is collected and how a request is matched against it would make the contributions easier to follow.
+
+Rebuttal Questions for Authors
+------------------------------
+1. What do PBL and the run-time-generated Baseline Interpreter score on Octane 2.0 in the shell?
+2. How does AM-Oracle bind a recorded guest Baseline body to the loading process's script and constants, and which key selects it?
+3. Which four CVEs does Section 2.1 count, and which of them lie in operations that AmberMonkey removes?
+
+Consider this paper as a Distinguished Paper Award?
+---------------------------------------------------
+1. No
+

@@ -1,0 +1,85 @@
+Common response 1: Novelty (Reviewers B and C)
+
+The reviewers are correct that code caching and sharing of JIT code in VMs is not itself a novel idea. There are two novel features of AmberMonkey which we emphasize. First, to the best of our knowledge, no work has demonstrated that a relatively small set of runtime generated IC stubs can be supplied AOT with remarkably high coverage. In Section III we elucidate the code-generation architecture which makes this possible: a structured IR which normalizes CacheIR programs and separation of code from data, which parameterizes constants which would otherwise inhibit sharing. We show that without such designs, an AOT corpus of IC stubs appears impractical from the outset, but that with such designs we achieve remarkably high coverage.
+
+--------
+
+Common response 2: PBL comparison (Reviewers A and D)
+
+The PBL comparison was omitted primarily due to PBL's design goals diverging from those of AmberMonkey. PBL interprets an AOT corpus of inline cache stubs, with a reported speedup of approximately 27% over generic interpretation on Octane [https://github.com/bytecodealliance/gecko-dev/pull/48]. We have not run these measurements ourselves. While this reported gain is smaller than AM's, characterizing PBL as simply weaker would misconstrue its intended use. It serves as the basis for Weval, which uses partial evaluation to compile JavaScript programs on WebAssembly. In this setting, speedups are more substantial, but are relevant to a fixed-input AOT scenario.
+
+We are open to including a PBL comparison to demonstrate the performance implications of interpreted versus compiled CacheIR. The comparison would have to be qualified with the design goal differences.
+
+--------
+
+Reviewer A:
+
+Thank you for your positive assessment and thoughtful questions. Yes, it is correct that the Baseline code generators which AmberMonkey uses are invoked at run-time. The key distinction for the security question, however, is that this run-time invocation occurs in an offline build, parameterized by a trusted corpus of JavaScript source.
+
+In regular, guest-program controlled JIT compilation, the JavaScript received by a client is "controlled by the attacker," typically the website being visited. Attackers often meticulously craft intricate JavaScript programs which deliberately exercise engine bugs. These bugs may occur in particular combinations of optimization passes, garbage collection state, regex inputs, etc.
+
+Hence, the key security contribution of AmberMonkey comes from shifting JIT generation from attacker controlled to deployment controlled, as well as confining artifacts to the semantically simpler Baseline tiers. Latent bugs in Baseline code generators would not be prevented from propagating into AOT artifacts, but we believe this is considerably less risky than the default JIT generated configuration.
+
+For the PBL comparison, please see Common response 2 above.
+
+--------
+
+Reviewer B:
+
+Q1: Novelty compared to prior art?
+
+Please see Common response 1 above for our response on novelty.
+
+Q2: Utility of Baseline compiled functions.
+
+The reviewer is correct in that Table 3 shows limited recurrence of Baseline compiled function bodies between guest workloads. However, this does not diminish the utility of AOT Baseline compilation.
+
+First, self-hosted Baseline code provides X% and Y%, respectively. It is not clear to us how this is negligible or why it needs to be especially justified. While the AOT corpus ablation in Section 7.2.2 does demonstrate ICs as the predominant artifact for performance recovery, we strongly feel that X% and Y% gains still justify supporting Baseline compilation as an artifact class.
+
+Moreover, AOT Baseline compilation is the driving force behind the AM-Oracle performance gains. Supporting guest Baseline compiled functions effectively lets AmberMonkey be used as an AOT Baseline compiler. Both Figures 5 and 6 show the significant speedups of the oracle configurations over the generalized deployment image.
+
+Q3: Heuristic-Based Pre-Generation
+
+TODO
+
+Q4: Interpreter-only versus AM-Empty
+
+The distinction between the Interpreter-Only and AM-Empty configurations is described in paragraph two of Section 7.2.2. The Baseline interpreter interleaves JavaScript operator execution with inline cache dispatch. When the corpus of AOT IC stubs is deliberately held empty and cannot be accrued during run-time because code generation is turned off, the Baseline interpreter pays the control flow overhead of looking for IC stubs which do not exist before every polymorphic opcode. This is why AM-Empty is weaker than interpretation, and why a potential "performance pit" exists when using AmberMonkey if an IC corpus has poor coverage.
+
+While the gap exists in theory, we show that our training corpus of 1757 IC stubs, gathered through a disjoint set of 24 common websites, yields greater than 99% dynamic coverage of IC requests for unrelated workloads. In practice, therefore, poor AOT IC coverage is not a practical concern for browser deployments. In niche SpiderMonkey embeddings, where custom workloads could conceivably escape the IC stub corpus we provision here, the AM-Oracle configuration allows for AOT images specialized to any workload.
+
+Q5: Comparison with optimized.
+
+The reviewer claims that we do not compare against SpiderMonkey's default optimized JIT compilation. However, Figure 6 explicitly presents the performance of both AmberMonkey and AmberMonkey-Oracle relative to this baseline, across both Octane 2 and Speedometer 3 workloads. We discuss these results in detail, observing that peak performance recovery is considerably stronger on web workloads than on performance benchmarks. Moreover, the gap relative to optimized JIT performance is a headline result in the Abstract.
+
+While we found the reviewer's earlier concerns well-founded and constructive, this particular criticism is difficult to reconcile with the contents of the paper, as it overlooks a central experiment, its accompanying analysis, and a principal result highlighted in the Abstract.
+
+--------
+
+Reviewer C:
+
+We thank the reviewer for their insightful comments.
+
+For the novelty concern, please see Common response 1 above.
+
+Several of the suggested evaluations would improve the paper. We propose adding a variant for JavaScriptCore, using the low-level interpreter and necessary flags to disable JIT code generation, to Figure 6, along with the respective commentary on the results. We could also supplement Section III with brief background on JSC's IC architecture to establish the necessary context.
+
+V8 snapshots could fill an evaluation gap in the paper. The V8 JITless execution mode provides an inter-engine comparison to AmberMonkey; however, there is no workload-specialized V8 JITless mode to contrast with AmberMonkey's Oracle configuration. A V8 snapshot of each respective workload combined with JITless could fill this gap and could be an additional variant in Figure 6.
+
+One issue with supporting HopC in the evaluation is that it cannot support web workloads such as Speedometer 3. In their original paper [1], several Octane sub-benchmarks were excluded because their sources were too large and did not scale with the analysis. This suggests HopC is perhaps not at the production grade needed for a full comparison.
+
+--------
+
+Reviewer D:
+
+We thank the reviewer for their insightful comments. We propose citing the relevant CVEs directly, elaborating on the AOT Baseline binding mechanism and defining the "AOT corpus" term mentioned in feedback point four.
+
+Q1: PBL and the run-time-generated Baseline Interpreter
+
+For the PBL comparison, please see Common response 2 above.
+
+The requested run-time generated Baseline Interpreter scores are indistinguishable from those of its AOT counterpart, and the interpreter is only ever used in compound configurations. An isolated Baseline interpreter configuration is given by AmberMonkey-Empty and is noted as an impractical deployment.
+
+Q2: This is an excellent question. The details of this mechanism could be better elaborated. AOT Baseline code is accessed using a compilation key comprising the VM state, a hash of the bytecode, and its length. This ensures that assumptions about the environment become invariants for reusing code. These include, for instance, whether Spectre mitigations were turned on. The bytecode and length hash prevents a guest script from accessing the wrong AOT artifact. We propose adding a sentence to describe this detail in the implementation section.
+
+Q3: The four CVEs are CVE-2019-9795, CVE-2024-3852, CVE-2025-14325, which was mentioned by the reviewer, and CVE-2026-8389. We propose citing and elaborating on the implications of these CVEs for AmberMonkey in Section II.
