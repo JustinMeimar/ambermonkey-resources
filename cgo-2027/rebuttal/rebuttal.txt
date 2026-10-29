@@ -1,28 +1,33 @@
 
---- Common Feedback #1: Novelty of AmberMonkey (B, C)
+AmberMonkey CGO 2027 Rebuttal Word Count Limit: 1000 Deadline: Oct 30th 6am.
 
-Code caching, sharing and reuse of JIT code in VMs are not novel ideas.
-AmberMonkey distinguishes itself by achieving a non-trivial empirical
-result: Inline Cache stubs – a class of run-time generated JIT code with
-– are demonstrated to achieve near perfect coverage to unseen workloads
-when transformed into a small, 1757 stub, ahead-of-time corpus.
+Thank you for the insightful comments and questions. They will improve the
+final paper.
 
-From the outset, such results seem unlikely. Guest code received by a
-browser is unpredictable and high variation. This makes capturing a
-recurring set of JIT code impractical, as our baseline function recurrence
-experiment (Figure 2) demonstrates. It would be reasonable to expect custom
-ICs to behave similarly. A script may have millions of IC sites, and each IC
-stub specializes its local operation.
+Common Feedback #1: Novelty of AmberMonkey (B, C) – DRAFT #2
 
-We describe how the design of an IC system enables a many-to-one mapping of
-IC sites to stubs, dramatically collapsing the set of stubs required for
-coverage. First, a structured IR normalizes IC stub representation, giving
-each semantically distinct operation a consistent code representation.
-Second, decoupling IC stub code from data enables sharing by parameterizing
-site-local data (Figure 1).
+Code caching, sharing and reuse of JIT code in VMs are not novel ideas. One
+novelty is AmberMonkey’s non-trivial empirical result: it demonstrates
+that Inline Cache stubs – a class of run-time generated JIT code –
+achieve near perfect coverage to unseen workloads when transformed into a
+small ahead-of-time, 1757-stub corpus.
 
-Existing restricted execution modes in browsers have not attempted
-reclaiming an entire run-time generated class of JIT artifacts for these
+From the outset of this research, such results seemed unlike. The
+unpredictability and high variability of guest code received by a browser
+makes capturing a recurring set of JIT code impractical, as our baseline
+function recurrence experiment (Figure 2) demonstrates. It would be
+reasonable to expect custom ICs to behave similarly. A script may have
+millions of IC sites, and each IC stub specializes its local operation.
+
+Another novelty is the demonstration that the design of an IC system enables
+a many-to-one mapping of IC sites to stubs, dramatically collapsing the set
+of stubs required for coverage. First, a structured IR normalizes IC stub
+representation, giving each semantically distinct operation a consistent
+code representation. Second, decoupling IC stub code from data enables
+sharing by parameterizing site-local data (Figure 1).
+
+Until now, restricted execution modes in browsers have not attempted to
+reclaim an entire run-time generated class of JIT artifacts for these
 reasons. Rather, they have deferred to hand-authoring specific code, such as
 builtins, based on developer insight.
 
@@ -30,7 +35,7 @@ AmberMonkeys result points to a renewed perspective on how granularity and
 code representation affect the prospect of AOT coverage and shall be of
 interest to researchers and developers.
 
---- Common Feedback #2: PBL Comparison (A, D)a
+Common Feedback #2 PBL Comparison (A, D) Draft
 
 PBL’s primary purpose is for use within Weval, a WebAssembly project for
 which a direct comparison against AmberMonkey is not well defined. Weval
@@ -46,7 +51,7 @@ portraying PBL as weaker would misconstrue its intended use. A comparison
 will have to explain that PBL is designed for portability and not for
 performance.
 
---- Reviewer A:
+Review #625A Draft
 
 Security question: AmberMonkey’s Baseline code generators are invoked at
 run-time. However, this run-time invocation occurs in an offline build,
@@ -67,7 +72,7 @@ JIT-generated configuration.
 
 PBL comparison: see Common response 2.
 
---- Reviewer B:
+Review #625B Draft
 
 Q1: Novelty: see Common response 1.
 
@@ -76,24 +81,21 @@ Q2: Utility of Baseline compiled functions.
 You are correct: Table 3 shows limited recurrence of Baseline compiled
 function bodies between guest workloads. However, this does not diminish the
 utility of AOT Baseline compilation because: (1) self-hosted Baseline code
-provides approximately 13% and 7%, respectively, which is significant; (2)
-the AOT corpus ablation (Section 7.2.2) demonstrates ICs as the predominant
-artifact for performance recovery — X% and Y% gains justify supporting
-Baseline compilation as an artifact class; (3) AOT Baseline compilation is
-the driving force behind the AM-Oracle performance gains. Supporting guest
-baseline compiled functions effectively lets AmberMonkey be used as an AOT
-Baseline compiler. Both figures 5 and 6 show the significant speedups of the
-oracle configurations over the generalized deployment image.
+provides approximately 13% and 7%, respectively, (2) AOT Baseline
+compilation is the driving force behind the AM-Oracle performance gains.
+Supporting guest baseline compiled functions effectively lets AmberMonkey be
+used as an AOT Baseline compiler. Both figures 5 and 6 show the significant
+speedups of the oracle configurations over the generalized deployment image.
 
 Q3: Heuristic Based Pre-Generation
 
-The low-cost profile-based corpus of IC stubs offers the flexibility of
-adaptation to diverse use cases or changes over time to IC sites. The
-alternative, a compiler-developer generated heuristic-based selection, can
-go out of date and be prone to biases in human curation. We are experienced
-developers working daily in this field. Yet, we are often surprised by the
-mismatch between our personal estimations of pattern frequency and the
-results from browser telemetry.
+The low-cost profile-based corpus of IC stubs enables adaptation to diverse
+use cases or changes over time to IC sites. The alternative, a
+compiler-developer generated heuristic-based selection, can go out of date
+and be prone to biases in human curation. We are experienced developers
+working daily in this field. Yet, we are often surprised by the mismatch
+between our personal estimations of pattern frequency and the results from
+browser telemetry.
 
 The effort required for the creation of an IC-stub heuristic selection
 significantly overlaps with the profile-based approach and would lead to a
@@ -104,7 +106,6 @@ heuristic-based solution.
 The profiling approach also enables to limit the number of stubs while
 ensuring coverage. For instance, preliminary studies indicated that in
 certain cases N~100 can lead to ~90% coverage.
-
 
 Q4: Interpreter-only versus AM-Empty
 
@@ -131,7 +132,7 @@ results observes that peak performance recovery is considerably stronger on
 web workloads than on performance benchmarks. The abstract highlights this
 headline result.
 
---- Reviewer C:
+Review #625C Draft
 
 Measuring the gap between JSC’s default and JIT-disabled modes would
 provide another production grade browser to benchmark against. We were not
@@ -147,13 +148,13 @@ web workloads such as Speedometer. Additionally, the original paper excluded
 several Octane sub-benchmarks due to scalability limitations. We propose
 keeping the evaluation confined to engines in production grade browsers.
 
-Novelty: see common response 2. 
+Novelty: see common response 2.
 
 A per-tier execution graph integrated by time could provide an interesting
 perspective on which AmberMonkey artifacts provide utility. We will include
 this graph if the page limit allows.
 
---- Reviewer D:
+Review #625D Draft
 
 Thanks for the suggestion. We will cite the relevant CVEs directly,
 elaborating on the AOT Baseline binding mechanism and defining the "AOT
