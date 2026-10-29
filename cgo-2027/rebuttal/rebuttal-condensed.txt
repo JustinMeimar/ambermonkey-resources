@@ -1,0 +1,173 @@
+
+Thank you for the insightful comments and questions. They will improve the
+final paper.
+
+Common #1: Novelty of AmberMonkey (B,C)
+=======================================
+
+Caching, sharing and reuse of JIT code are not novel. AmberMonkeys
+non-trivial empirical result, however, is a novel contribution. Inline
+Caches stubs - a class of run-time JIT code - achieve near perfect coverage
+to unseen workloads when transformed into a small ahead-of-time, 1757 stub
+corpus.
+
+Initially such results seemed unlikely. Guest code received by a browser is
+unpredictable and highly variant, making a recurring set of AOT JIT code
+impractical. Figure 2 demonstrates this for Baseline functions. Custom
+Inline Caches could reasonably be expected to behave similarly. Scripts can
+comprise millions of IC sites, each specializing to the local operation.
+
+We demonstrate how a particular IC system design makes AOT coverage
+feasible. First, a structured IR normalizes IC stub representation, giving
+each semantically distinct operation a consistent code representation.
+Second, decoupling code from data by parameterizing stubs enables sharing
+(Figure 1).
+
+AOT modes in modern production browsers have not attempted reclaiming an
+entire, guest-direct class of JIT artifacts before. Rather, they have
+deferred to hand-authoring specific code based on developer insight.
+AmberMonkeys results point to a renewed perspective on how
+code-representation affects AOT coverage and shall be of interest to
+researchers and developers.
+
+Common #2: PBL Evlauation (A, D)
+================================
+
+PBL's primary purpose is portability, not performance. Thus, a direct
+comparison can be misleading. On Octane, PBL is 27% faster than the
+interpreter, versus AmberMonkeys 107%. These results misconstrues PBL's
+primary purpose: a stepping-stone to Weval, a JavaScript-to-WebAssembly
+compiler which partially evaluates fixed JavaScript programs through the PBL
+interpreter loop. It achieves speedups on-par with Baseline execution, but
+direct comparisons to AmberMonkey are also difficult. First, Web benchmarks
+like Speedometer3 require the browser DOM and rendering. Second, measuring
+native execution against WASM execution introduces a confounding variable.
+
+Reviewer A:
+===========
+
+Security question: Yes AmberMonkey's Baseline code generators are invoked at
+run-time. However, generation occurs in an offline build, parameterized by a
+trusted corpus of JavaScript source. Guest-controlled execution exposes the
+JIT compiler directly, where attackers typically craft intricate programs to
+exercise known engine bugs.
+
+AmberMonkeys security contribution is to shift JIT generation from
+attacker-controlled to deployment-controlled; and to confine artifacts to
+the semantically simpler Baseline tier. While AmberMonkey does not prevent
+latent bugs from propagating into AOT artifacts, these bugs are less
+exploitable when execution becomes deployment controlled.
+
+PBL comparison: see Common response 2.
+
+Reviewer B:
+===========
+
+Q1: Novelty: see Common response 1.
+-----------------------------------
+
+Q2: Utility of Baseline compiled functions:
+-------------------------------------------
+
+You are correct: Table 3 shows limited recurrence of Baseline compiled
+function bodies between guest workloads. However, the utility of AOT
+baseline compilation is well justified because: (1) self-hosted code
+provides roughly 13% and 7% improvement on Speedomter3 and Octane; (2) AOT
+Baseline compilation is imperative for oracle configurations, which
+effectively use AmberMonkey as an AOT Baseline JavaScript compiler. Figures
+5 and 6 show significant speedups from an oracle configuration.
+
+Q3: Heuristic Based Pre-Generation
+----------------------------------
+
+A profile based corpus collection is easily automatable, adaptable to
+diverse use cases, and is robust through source-code changes. A
+compiler-developer provisioned heuristic can go out of date and is prone to
+biases in human curation. We are experienced developers working daily in
+this field. Yet we are often surprised how our intuitions of execution
+behavior diverge from browser telemetry.
+
+Profiling is therefore the simplest and most extensible architecture.
+Conceivably heuristics could be integrated to curate JIT artifacts after
+recording, however, we observed no need for additional complexity here. Our
+simple collection mechanism is sufficient to establish our central empirical
+result: that a small set of IC stubs generalizes remarkably well due to the
+deliberate architecture of CacheIR.
+
+Q4: Security
+------------
+
+Disabling run-time code generation has a well-established security framing.
+AmberMonkney justifies itself on the same premise as Apple's lock-down-mode,
+or V8's JITless mode, both of which restrict guest-controlled JIT
+compilation.
+
+Q5: Differences betweeen Interpreter-Only and AM-Empty
+------------------------------------------------------
+
+Section 7.2.2 distinguishes between the two configurations. AM-Empty
+deliberately sets an empty AOT-corpus, which imposes additional dispatch
+overhead for the Baseline-Interpreter, making it slower than the regular
+interpreter.
+
+Q6: Performance Lost from Default 
+---------------------------------
+
+Please see Figure 6. It presents the performance delta between both
+AmberMonkey and AmberMonkey-Oracle against the default optimized JIT
+compilation on Octane 2 and Speedometer 3 workloads. The abstract also
+highlights this headline result.
+
+
+Reviewer C:
+===========
+
+JavaScriptCore (JSC) provides a JIT-disabled mode through it's
+low-level-interpreter. Measuring it's performance relative to a default
+configuration will provide another production grade browser to
+contextualize AmberMonkey. We will add this comparison into figure 6, 
+providing another direct comparison with a production JavaScript engine.
+
+V8 snapshots pre-initialize the JavaScript heap. The feature in reference
+allowings guest bytecode to be deserialized extremely quickly. While the
+specialization of guest byte-code is similar to AmberMonkey's oracle
+configuration by way of a fixed input, V8 snapshots are primarily geared
+towards startup. AmberMonkey aims to reclaim steady-state performance
+through AOT compiled JIT artifacts. We will discuss V8 snapshots in the
+related work section.
+
+One issue with supporting HopC in the evaluation is that it can not support
+web workloads such as Speedometer. Additionally, the original paper excluded
+several Octane sub-benchmarks due to scalability limitations. We will
+confine the evaluation to engines within production grade browsers and
+explain this reasoning in the related work.
+
+Novelty: see common response 2.
+
+A time-per-tier execution graph would illustrate that baseline tiers are
+transitory in default compilation (accruing type profiles and counters to
+justify optimized compilation), but are the top-tier in AmberMonkey. While
+interesting, the page limit is imposing. Moreover, our Speedometer3 data on
+this suggests most time is spent in non-engine execution: rendering, DOM,
+etc.
+
+Reviewer D:
+===========
+
+Great suggestions. 
+
+Q1: See Common response 2 for PBL comparison. The run-time generated
+Baseline interpreter performance is identical to its AOT counterpart, and is
+given by AmberMonkey-Empty in figure 5. We will detail this connection.
+
+Q2: Excellent question. We will describe the AOT Baseline binding mechanism
+in section V. AOT functions are accessed via a compilation key comprising the VM
+state, compilation options, hash of the bytecode, and script length. This
+mechanism ensures that the recording environment becomes an invariant for
+reuse.
+
+Q3: The four CVEs are CVE-2019-9795, CVE-2024-3852, CVE-2026-8389 and
+CVE-2025-14325. We will cite the relevant CVEs and elaborate on their
+implications. The related works are also relevant, and will be cited.
+
+

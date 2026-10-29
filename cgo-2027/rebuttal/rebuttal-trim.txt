@@ -1,0 +1,138 @@
+
+AmberMonkey CGO 2027 Rebuttal Word Count Limit: 1000 Deadline: Oct 30th 6am.
+
+Thank you for the insightful comments and questions. They will improve the
+final paper.
+
+Common Feedback #1: Novelty of AmberMonkey (B, C) – DRAFT #2
+
+Code caching, sharing and reuse of JIT code in VMs are not novel ideas. One
+novelty is AmberMonkey’s non-trivial empirical result: it demonstrates
+that Inline Cache stubs – a class of run-time generated JIT code –
+achieve near perfect coverage to unseen workloads when transformed into a
+small ahead-of-time, 1757-stub corpus.
+
+From the outset of this research, such results seemed unlike. The
+unpredictability and high variability of guest code received by a browser
+makes capturing a recurring set of JIT code impractical, as our baseline
+function recurrence experiment (Figure 2) demonstrates. It would be
+reasonable to expect custom ICs to behave similarly. A script may have
+millions of IC sites, and each IC stub specializes its local operation.
+
+Another novelty is the demonstration that the design of an IC system enables
+a many-to-one mapping of IC sites to stubs, dramatically collapsing the set
+of stubs required for coverage. First, a structured IR normalizes IC stub
+representation, giving each semantically distinct operation a consistent
+code representation. Second, decoupling IC stub code from data enables
+sharing by parameterizing site-local data (Figure 1).
+
+Until now, restricted execution modes in browsers have not attempted to
+reclaim an entire run-time generated class of JIT artifacts for these
+reasons. Rather, they have deferred to hand-authoring specific code, such as
+builtins, based on developer insight.
+
+AmberMonkeys result points to a renewed perspective on how granularity and
+code representation affect the prospect of AOT coverage and shall be of
+interest to researchers and developers.
+
+Common Feedback #2: PBL Comparison (A, D)
+
+PBL's primary purpose is for use within Weval, a WebAssembly project for
+which a direct comparison against AmberMonkey is not well defined. Weval
+uses partial evaluation against a fixed program to achieve speedups on par
+with Baseline execution, but is confined to JavaScript compiled for WASM
+execution. It is challenging to compare with Web benchmarks like
+Speedometer3, which require browser DOM and rendering.
+
+If reviewers believe it is important, we will include a PBL comparison
+showing the implications of interpreted versus compiled CacheIR. PBL is
+slower than AmberMonkey; it achieves 27% over generic interpretation on
+Octane. However, portraying PBL as weaker would misconstrue its intended
+use. Any comparison must be qualified: PBL is designed for portability, not
+for performance.
+
+Review #625A
+
+Security question: AmberMonkey's Baseline code generators are invoked at
+run-time, but only in an offline build, parameterized by a trusted corpus of
+JavaScript source.
+
+The key security contribution of AmberMonkey is to shift JIT generation from
+attacker-controlled to deployment-controlled execution, and to confine
+artifacts to the semantically simpler Baseline tiers. Latent bugs in Baseline
+code generators can still propagate into AOT artifacts, but an attacker can
+no longer shape the code being generated.
+
+PBL comparison: see Common response 2.
+
+Review #625B
+
+Q1: Novelty: see Common response 1.
+
+Q2: Utility of Baseline compiled functions.
+
+You are correct: Table 3 shows limited recurrence of Baseline compiled
+function bodies between guest workloads. However, (1) self-hosted Baseline
+code provides approximately 13% and 7%, respectively, and (2) AOT Baseline
+compilation is the driving force behind the AM-Oracle gains (Figures 5 and 6),
+effectively letting AmberMonkey be used as an AOT Baseline compiler.
+
+Q3: Heuristic Based Pre-Generation
+
+A profile-based corpus is automated, integrates into the development process,
+and adapts as IC usage changes over time. A heuristic selection requires
+overlapping effort, goes out of date, and is prone to biases in human
+curation; in our experience, developer estimates of pattern frequency often
+mismatch browser telemetry.
+
+Q4: Interpreter-only versus AM-Empty
+
+Section 7.2.2 (paragraph 2) distinguishes the two. The Baseline interpreter
+interleaves operator execution with IC dispatch. In AM-Empty, no stubs can be
+attached because code generation is turned off, yet the interpreter still pays
+for IC lookup before every polymorphic op-code. This is the "performance pit"
+of using AmberMonkey with a poor-coverage corpus.
+
+Q5: Comparison with optimized.
+
+Figure 6 presents AmberMonkey and AM-Oracle against the default optimized JIT
+on Octane 2 and Speedometer 3.
+
+Review #625C
+
+Novelty: see Common response 1.
+
+We will add JSC's default and LLInt-only modes, and V8 with custom snapshots,
+to Figure 6. V8 snapshots are a direct comparison to AM-Oracle, as both
+specialize to a fixed workload. We agree V8's data-driven ICs are a plausible
+explanation for JITless landing near AmberMonkey, and will discuss this
+alongside these results.
+
+HopC cannot run web workloads such as Speedometer, and its original paper
+excluded several Octane sub-benchmarks due to scalability limitations. We
+therefore propose confining the comparison to engines in production browsers.
+
+We will also add a per-tier execution time breakdown (interpreter, ICs,
+compilers, runtime).
+
+Review #625D
+
+We will cite the relevant CVEs directly, define "AOT corpus" in the
+introduction, correct the Weval contrast, and cite and distinguish Jeon and
+Choi and Zhuykov and Sharygin from capture into a fixed image.
+
+Q1: See Common response 2. The run-time generated Baseline Interpreter scores
+are indistinguishable from its AOT counterpart (within [X]%), and we will
+report them.
+
+Q2: AOT Baseline functions are selected by a compilation key comprising VM
+state, compilation options, a hash of the bytecode, and script length. The
+recording environment thus becomes an invariant for reuse; for instance,
+Spectre mitigation settings must match between recording and loading. The
+bytecode hash and length prevent a guest script from binding the wrong
+artifact. We will add these details.
+
+Q3: The four CVEs are CVE-2019-9795, CVE-2024-3852, CVE-2026-8389 and
+CVE-2025-14325. [X] lie in native code generation, which AmberMonkey removes;
+[Y], including CVE-2025-14325, lie in CacheIR generation, which AmberMonkey
+retains. We will state this, along with the WebAssembly policy, in Section 2.1.
