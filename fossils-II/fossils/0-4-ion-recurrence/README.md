@@ -8,7 +8,7 @@ Marionette, replay proxy, automatic navigation, or warmup delay.
 ## Running
 
 Use the development environment and a schema 2 instrumented
-`build-browser-release` browser:
+`build-browser-release` browser, built from tag `fossil/0-4-ion-recurrence`:
 
 ```sh
 fossil bury 0-4-ion-recurrence --project ambermonkey-oopsla --variant cake-quest --iterations 1

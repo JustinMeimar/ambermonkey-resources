@@ -46,8 +46,8 @@ The fingerprints are 64-bit hashes, not collision-free identities.
 
 ## Running
 
-Build the instrumented `justin/in-memory-cache-experiments-v157` browser into
-`build-browser-release`, then run inside the development environment:
+Build the instrumented browser from tag `fossil/0-3-navbench-ion-recurrence`
+(schema 2; no live branch emits it) into `build-browser-release`, then run inside the development environment:
 
 ```sh
 fossil bury 0-3-navbench-ion-recurrence --project ambermonkey-oopsla --variant navbench --iterations 1
