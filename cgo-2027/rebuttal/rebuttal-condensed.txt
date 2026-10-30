@@ -1,7 +1,7 @@
 
 Thank you. The insightful feedback will improve the final paper.
 
-Common #1: Novelty of AmberMonkey (B,C)
+Common #1: Novelty of AmberMonkey (B, C)
 =======================================
 
 Caching, sharing and reuse of JIT code are not novel. AmberMonkey's
@@ -38,7 +38,7 @@ misconstrues PBL's primary purpose: a stepping stone to Weval, a
 JavaScript-to-WebAssembly compiler which partially evaluates fixed
 JavaScript programs through the PBL interpreter loop. It achieves speedups
 on par with Baseline execution, but direct comparisons to AmberMonkey are
-also difficult. First, Web benchmarks like Speedometer3 require the browser
+also difficult. First, Web benchmarks like Speedometer 3.1 require the browser
 DOM and rendering. Second, measuring native execution against WASM execution
 introduces a confounding variable.
 
@@ -101,8 +101,8 @@ Q5: Configuration Differences
 ------------------------------------------------------
 
 Section 7.2.2 distinguishes between the two configurations. AM-Empty
-deliberately sets an empty AOT-corpus, which imposes additional dispatch
-overhead for the Baseline-Interpreter, making it slower than the regular
+deliberately sets an empty AOT corpus, which imposes additional dispatch
+overhead for the Baseline Interpreter, making it slower than the regular
 interpreter.
 
 Q6: Performance Lost from Default
@@ -110,7 +110,7 @@ Q6: Performance Lost from Default
 
 Please see Figure 6. It presents the performance of AmberMonkey and
 AmberMonkey-Oracle relative to the default optimized JIT compilation on
-Octane 2 and Speedometer 3.1 workloads. 
+Octane 2.0 and Speedometer 3.1 workloads.
 
 Reviewer C:
 ===========
@@ -136,9 +136,9 @@ explain this reasoning in the related work.
 
 Novelty: see Common response 1.
 
-A time-per-tier execution graph would illustrate that baseline tiers are
+A time-per-tier execution graph would illustrate that Baseline tiers are
 transitory in default compilation, but are the top tier in AmberMonkey.
-While interesting, the page limit is tight. Moreover, our Speedometer3 data
+While interesting, the page limit is tight. Moreover, our Speedometer 3.1 data
 on this suggests most time is spent in non-engine execution, such as layout.
 
 Reviewer D:
@@ -147,7 +147,7 @@ Reviewer D:
 Great suggestions.
 
 Q1: See Common response 2 for PBL comparison. With high IC coverage, the
-run-time generated Baseline interpreter in on par with the default
+run-time generated Baseline Interpreter is on par with the default
 AmberMonkey configuration. We will describe this in the evaluation.
 
 Q2: Excellent question. We will describe the AOT Baseline binding mechanism
