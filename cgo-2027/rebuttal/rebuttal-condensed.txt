@@ -45,17 +45,15 @@ introduces a confounding variable.
 Reviewer A:
 ===========
 
-Security question: AmberMonkey's native code generators are not invoked at
-run-time (CacheIR IR generation still is). Native code generation occurs in
-an offline build, parameterized by a trusted corpus of JavaScript source.
-Guest-controlled execution exposes the JIT compiler directly, where
-attackers typically craft intricate programs to exercise known engine bugs.
+Security question: AmberMonkey invokes native code generators only in an
+offline build, on a trusted JavaScript corpus. Guest-controlled execution
+exposes the JIT compiler directly, where attackers typically craft intricate
+programs to exercise known engine bugs.
 
 AmberMonkey's security contribution is to shift JIT generation from
 attacker-controlled to deployment-controlled, and to confine artifacts to
-the semantically simpler Baseline tier. While AmberMonkey does not prevent
-latent bugs from propagating into AOT artifacts, these bugs are less
-exploitable when code generation becomes deployment-controlled.
+the semantically simpler Baseline tier. Latent generator bugs can still
+reach AOT artifacts, but attackers can no longer trigger generation.
 
 PBL comparison: see Common response 2.
 
@@ -141,17 +139,16 @@ Novelty: see Common response 1.
 A time-per-tier execution graph would illustrate that baseline tiers are
 transitory in default compilation, but are the top tier in AmberMonkey.
 While interesting, the page limit is tight. Moreover, our Speedometer3 data
-on this suggests most time is spent in non-engine execution: rendering, DOM,
-and GC.
+on this suggests most time is spent in non-engine execution, such as layout.
 
 Reviewer D:
 ===========
 
 Great suggestions.
 
-Q1: See Common response 2 for PBL comparison. The run-time generated
-Baseline interpreter performance is identical to its AOT counterpart, and is
-given by AmberMonkey-Empty in Figure 5. We will detail this.
+Q1: See Common response 2 for PBL comparison. With high IC coverage, the
+run-time generated Baseline interpreter in on par with the default
+AmberMonkey configuration. We will describe this in the evaluation.
 
 Q2: Excellent question. We will describe the AOT Baseline binding mechanism
 in Section 5. AOT functions are accessed via a compilation key comprising
@@ -159,8 +156,9 @@ the VM state, compilation options, hash of the bytecode, and script length.
 This mechanism ensures that the recording environment becomes an invariant
 for reuse.
 
-Q3: The four CVEs are CVE-2019-9795, CVE-2024-3852, CVE-2026-8389 and
-CVE-2025-14325. We will cite the relevant CVEs and elaborate on their
-implications. The related works are also relevant, and will be cited.
+Q3: CVE-2019-9795, CVE-2024-3852 and CVE-2026-8389 lie in native code
+generation, which AmberMonkey removes; CVE-2025-14325 lies in CacheIR IR
+generation, which it retains. We will cite them, along with the mentioned
+related works.
 
 
