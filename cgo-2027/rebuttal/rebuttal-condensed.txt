@@ -1,6 +1,5 @@
 
-Thank you for the insightful comments and questions. They will improve the
-final paper.
+Thank you. The insightful feedback will improve the final paper.
 
 Common #1: Novelty of AmberMonkey (B,C)
 =======================================
@@ -27,21 +26,21 @@ AOT modes in modern production browsers have not previously attempted to
 reclaim an entire, guest-directed class of JIT artifacts. Rather, they have
 deferred to hand-authoring specific code based on developer insight.
 AmberMonkey's results point to a renewed perspective on how code
-representation affects AOT coverage and should be of interest to researchers
-and developers.
+representation affects AOT coverage and should be of interest to the
+community.
 
 Common #2: PBL Evaluation (A, D)
 ================================
 
-PBL's primary purpose is portability, not performance. Thus, a direct
-comparison can be misleading. On Octane, PBL is 27% faster than the
-interpreter, versus AmberMonkey's 107%. Such a comparison misconstrues PBL's
-primary purpose: a stepping stone to Weval, a JavaScript-to-WebAssembly
-compiler which partially evaluates fixed JavaScript programs through the PBL
-interpreter loop. It achieves speedups on par with Baseline execution, but
-direct comparisons to AmberMonkey are also difficult. First, Web benchmarks
-like Speedometer3 require the browser DOM and rendering. Second, measuring
-native execution against WASM execution introduces a confounding variable.
+PBL's primary purpose is portability, not performance. On Octane, PBL is 27%
+faster than the interpreter, versus AmberMonkey's 107%. Such a comparison
+misconstrues PBL's primary purpose: a stepping stone to Weval, a
+JavaScript-to-WebAssembly compiler which partially evaluates fixed
+JavaScript programs through the PBL interpreter loop. It achieves speedups
+on par with Baseline execution, but direct comparisons to AmberMonkey are
+also difficult. First, Web benchmarks like Speedometer3 require the browser
+DOM and rendering. Second, measuring native execution against WASM execution
+introduces a confounding variable.
 
 Reviewer A:
 ===========
@@ -69,7 +68,7 @@ Q1: Novelty: see Common response 1.
 Q2: Utility of Baseline compiled functions:
 -------------------------------------------
 
-You are correct: Table 3 shows limited recurrence of Baseline compiled
+Correct: Table 3 shows limited recurrence of Baseline compiled
 function bodies between guest workloads. However, the utility of AOT
 Baseline compilation is well justified because: (1) self-hosted code
 provides roughly 5% and 4% improvement on Speedometer 3.1 and Octane; (2)
@@ -81,11 +80,10 @@ Q3: Heuristic Based Pre-Generation
 ----------------------------------
 
 A profile-based corpus collection is easily automatable, adaptable to
-diverse use cases, and is robust to source-code changes. A
-heuristic provisioned by compiler developers can go out of date and is prone to
-biases in human curation. We are experienced developers working daily in
-this field. Yet we are often surprised by how our intuitions of execution
-behavior diverge from browser telemetry.
+diverse use cases, and is robust to source-code changes. A heuristic
+provisioned by compiler developers can go out of date and is prone to biases
+in human curation. We are experienced developers in this field, yet are
+often surprised by how our intuitions diverge from browser telemetry.
 
 Profiling is therefore the simplest and most extensible architecture.
 Conceivably, heuristics could be integrated to curate JIT artifacts after
@@ -101,7 +99,7 @@ Disabling run-time code generation has a well-established security framing.
 AmberMonkey justifies itself on the same premise as Apple's Lockdown Mode or
 V8's JITless mode, both of which restrict guest-controlled JIT compilation.
 
-Q5: Differences between Interpreter-Only and AM-Empty
+Q5: Configuration Differences
 ------------------------------------------------------
 
 Section 7.2.2 distinguishes between the two configurations. AM-Empty
@@ -114,9 +112,7 @@ Q6: Performance Lost from Default
 
 Please see Figure 6. It presents the performance of AmberMonkey and
 AmberMonkey-Oracle relative to the default optimized JIT compilation on
-Octane 2 and Speedometer 3.1 workloads. The abstract also highlights this
-headline result.
-
+Octane 2 and Speedometer 3.1 workloads. 
 
 Reviewer C:
 ===========
@@ -127,13 +123,12 @@ configuration will provide another production-grade browser to contextualize
 AmberMonkey. We will add this comparison to Figure 6, providing another
 direct comparison with a production JavaScript engine.
 
-V8 snapshots pre-initialize the JavaScript heap. The referenced feature
-allows guest bytecode to be deserialized extremely quickly. While the
-specialization of guest bytecode is similar to AmberMonkey's oracle
-configuration by way of a fixed input, V8 snapshots are primarily geared
-towards startup. AmberMonkey aims to reclaim steady-state performance
-through AOT compiled JIT artifacts. We will discuss V8 snapshots in the
-related work section.
+V8 snapshots pre-initialize the JavaScript heap, allowing guest bytecode to
+be deserialized extremely quickly. While the specialization of guest
+bytecode is similar to AmberMonkey's oracle configuration by way of a fixed
+input, V8 snapshots are primarily geared towards startup. AmberMonkey aims
+to reclaim steady-state performance through AOT compiled JIT artifacts. We
+will discuss V8 snapshots in the related work section.
 
 One issue with supporting Hop in the evaluation is that it cannot support
 web workloads such as Speedometer. Additionally, the original paper excluded
@@ -144,11 +139,10 @@ explain this reasoning in the related work.
 Novelty: see Common response 1.
 
 A time-per-tier execution graph would illustrate that baseline tiers are
-transitory in default compilation (accruing type profiles and counters to
-justify optimized compilation), but are the top tier in AmberMonkey. While
-interesting, the page limit is tight. Moreover, our Speedometer3 data on
-this suggests most time is spent in non-engine execution: rendering, DOM,
-etc.
+transitory in default compilation, but are the top tier in AmberMonkey.
+While interesting, the page limit is tight. Moreover, our Speedometer3 data
+on this suggests most time is spent in non-engine execution: rendering, DOM,
+and GC.
 
 Reviewer D:
 ===========
