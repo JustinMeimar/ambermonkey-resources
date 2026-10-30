@@ -10,8 +10,8 @@ experiment records that time.
 The variants and the training/evaluation structure are the same as in 0-5:
 each observation runs the workload in two independent browser launches with
 fresh profiles, and no cache is enabled. Build with
-`just build build-browser-release` from `justin/in-memory-cache-experiments-v157`
-(schema 7 Ion recurrence logging), then:
+`just build build-browser-release` from `justin/ion-recurrence/warmup-savings`
+(schema 8 Ion recurrence logging with the last IC stub fields), then:
 
 ```sh
 fossil bury 0-6-ion-warmup --project ambermonkey-oopsla --variant headline-hop --iterations 1
@@ -20,7 +20,8 @@ python3 fossils/0-6-ion-warmup/record.py headline-hop --dry-run
 
 ## Capture
 
-Schema 7 `request` events add the root script's profiler `label` (the string the
+Schema 8 `request` events on this branch (schema 7 before 2026-10-30, tag
+`fossil/0-6-ion-warmup`; the fields are the same) add the root script's profiler `label` (the string the
 Gecko profiler labels its frames with), the requesting thread's `tid`, the realm's profiler ID (`realm`), whether
 the compilation is `osr`, the `warm_up_count` at request, `process_start_us`
 (process creation on the trace's wall-anchored clock), and two milestones of the
@@ -65,8 +66,9 @@ creation, which would mean the circular buffer overwrote the warmup.
 
 ## Measurement definitions
 
-Attribution and replay live in `$FIREFOX_ROOT/js/src/jit/ion_recurrence.py`
-(`classify`, `read_profile`, `warmup`); `analyze.py` only aggregates. A sample is
+Classification lives in `$FIREFOX_ROOT/js/src/jit/ion_recurrence.py`
+(`classify`) and attribution in `ion_recurrence_warmup.py` (`read_profile`,
+`warmup`); `analyze.py` only aggregates. A sample is
 attributed to the innermost JS frame on its stack, and split by what ran below
 that frame: the JS itself (`js_code`), main-thread Baseline or Ion compilation
 (`jit_compiler`, from the profiler's compilation labels), or any other categorized

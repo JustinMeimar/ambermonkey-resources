@@ -8,9 +8,17 @@ from pathlib import Path
 import sys
 
 ROOT = Path(os.environ.get('FIREFOX_ROOT', '/home/justin/spidermonkey/firefox')).resolve()
-spec = importlib.util.spec_from_file_location('ion_recurrence', ROOT / 'js/src/jit/ion_recurrence.py')
-replay = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(replay)
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / f'js/src/jit/{name}.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+replay = load('ion_recurrence')
+warmup = load('ion_recurrence_warmup')
 
 SPEEDUPS = (3, 10)
 CLASSES = ('exact', 'function', 'new')
@@ -40,7 +48,7 @@ def total(parts):
 
 
 def lower(function):
-    return total(function['lower'][tier] for tier in replay.LOWER_TIERS)
+    return total(function['lower'][tier] for tier in warmup.LOWER_TIERS)
 
 
 def breakdown(chosen):
@@ -48,9 +56,9 @@ def breakdown(chosen):
         'functions': len(chosen),
         'lower': total(lower(f) for f in chosen),
         'tiers': {tier: total(f['lower'][tier] for f in chosen)
-                  for tier in replay.LOWER_TIERS},
+                  for tier in warmup.LOWER_TIERS},
         'phases': {phase: total(f['phases'][phase] for f in chosen)
-                   for phase in replay.PHASES},
+                   for phase in warmup.PHASES},
     }
 
 
@@ -78,8 +86,8 @@ def predicted(functions, ranked):
 def main():
     observation = json.load(sys.stdin)
     report = json.loads(observation['stdout'][-1])
-    if report['schema'] != 7:
-        raise ValueError('Expected schema 7 capture')
+    if report['schema'] not in (7, 8):
+        raise ValueError('Expected a schema 7 or 8 capture')
     directory = Path(report['directory'])
     evaluation, invalid = guest(directory, 'evaluation')
     training, _ = guest(directory, 'training')
@@ -90,8 +98,8 @@ def main():
     }
     default = max(r['ion_threshold'] for r in evaluation)
     hinted = sum(r['ion_threshold'] != default for r in evaluation)
-    threads = replay.read_profile(directory / 'evaluation/profile.json')
-    result = replay.warmup(evaluation, threads, pools)
+    threads = warmup.read_profile(directory / 'evaluation/profile.json')
+    result = warmup.warmup(evaluation, threads, pools)
     functions = result['functions']
     tiers = defaultdict(list)
     for thread in result['threads'].values():

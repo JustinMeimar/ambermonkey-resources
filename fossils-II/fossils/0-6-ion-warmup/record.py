@@ -17,8 +17,10 @@ import navbench_routes
 
 ROOT = Path(os.environ.get('FIREFOX_ROOT', '/home/justin/spidermonkey/firefox')).resolve()
 BROWSER = ROOT / 'build-browser-release/dist/bin/firefox'
-ANALYZER = ROOT / 'js/src/jit/ion_recurrence.py'
-SCHEMA = 7
+BRANCH = 'justin/ion-recurrence/warmup-savings'
+ANALYZERS = [ROOT / 'js/src/jit' / name
+             for name in ('ion_recurrence.py', 'ion_recurrence_warmup.py')]
+SCHEMA = 8
 # Ion keys include profiler instrumentation, so both phases are profiled alike.
 PROFILER = {
     'MOZ_PROFILER_STARTUP': '1',
@@ -53,11 +55,18 @@ def command(variant, plan, directory):
     return command
 
 
-def check_coverage(replay, records, profile):
+def load(path):
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def check_coverage(warmup, records, profile):
     if not profile.exists():
         raise ValueError(f'no shutdown profile at {profile}')
     valid = [r for r in records if r['key_valid']]
-    result = replay.warmup(valid, replay.read_profile(profile), {})
+    result = warmup.warmup(valid, warmup.read_profile(profile), {})
     return {'profiled_threads': len(result['threads']),
             'attributed_functions': len(result['functions']),
             'excluded': result['excluded'],
@@ -81,25 +90,28 @@ def main():
     with (BROWSER.parent / 'libxul.so').open('rb') as library:
         with mmap.mmap(library.fileno(), 0, access=mmap.ACCESS_READ) as contents:
             if contents.find(b'IONREC {"schema":%d,' % SCHEMA) < 0:
-                sys.exit(f'Rebuild the release browser with schema {SCHEMA} '
-                         'Ion recurrence logging.')
-    spec = importlib.util.spec_from_file_location('ion_recurrence', ANALYZER)
-    replay = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(replay)
+                sys.exit(f'Rebuild the release browser from {BRANCH} '
+                         f'(schema {SCHEMA} Ion recurrence logging).')
+            if contents.find(b'last_ic_stub_us') < 0:
+                sys.exit(f'libxul.so lacks last IC stub fields; rebuild from {BRANCH}.')
+    if not ANALYZERS[-1].exists():
+        sys.exit(f'{ANALYZERS[-1]} is missing; check out {BRANCH}.')
+    replay, warmup = (load(path) for path in ANALYZERS)
     directory.mkdir(parents=True)
     metadata = {
         'variant': args.variant, 'directory': str(directory), 'schema': SCHEMA,
         'workload': plan, 'commands': commands, 'browser': str(BROWSER),
         'profiler': PROFILER, 'prefs': PREFS,
         'libxul_sha256': digest(BROWSER.parent / 'libxul.so'),
-        'analyzer_sha256': digest(ANALYZER),
+        'analyzer_sha256': {path.name: digest(path) for path in ANALYZERS},
         'firefox_revision': subprocess.check_output(
             ['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         'started_ns': time.time_ns(),
     }
     (directory / 'firefox.diff').write_bytes(subprocess.check_output(
         ['git', 'diff', 'HEAD', '--', 'js/src'], cwd=ROOT))
-    (directory / 'ion_recurrence.py').write_bytes(ANALYZER.read_bytes())
+    for path in ANALYZERS:
+        (directory / path.name).write_bytes(path.read_bytes())
     (directory / 'runner.py').write_bytes(Path(__file__).read_bytes())
     (directory / 'manifest.json').write_text(json.dumps(metadata, indent=2) + '\n')
     env = dict(os.environ)
@@ -135,7 +147,7 @@ def main():
         if not any(r['key_valid'] and r['outcome'] == 'installed' for r in guest):
             sys.exit(f'{phase}: no installed guest compilations with valid keys')
         try:
-            coverage = check_coverage(replay, guest, capture / 'profile.json')
+            coverage = check_coverage(warmup, guest, capture / 'profile.json')
         except (OSError, KeyError, ValueError) as error:
             sys.exit(f'{phase}: {error}')
         phases[phase] = (guest, unfinished, len(records) - len(guest), coverage)
@@ -143,11 +155,8 @@ def main():
         sys.exit('Browser changed during capture; discard this pair.')
     training, training_unfinished, training_excluded, training_coverage = phases['training']
     evaluation, unfinished, excluded, coverage = phases['evaluation']
-    reports = {scope: replay.analyze(evaluation, scope=scope)
-               for scope in ('runtime', 'process', 'shared')}
-    reports['prepopulated'] = replay.analyze(evaluation, training=training, scope='shared')
     result = {
-        **metadata, 'reports': reports,
+        **metadata,
         'profile_coverage': coverage,
         'training_profile_coverage': training_coverage,
         'unfinished_requests': unfinished,
