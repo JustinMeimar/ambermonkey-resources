@@ -1,0 +1,23 @@
+name = "0-7-ion-context-prediction"
+description = "Whether call context at a function copy's first call predicts the Ion template it installs, scored against function identity."
+default_iterations = 1
+allow_failure = false
+
+[variants]
+call-context = "record.py"
+identity = "record.py"
+speedometer3 = "record.py"
+jetstream3 = "record.py"
+workspace-shuffle = "record.py"
+media-pinball = "record.py"
+wiki-rabbit-hole = "record.py"
+cake-quest = "record.py"
+compiler-coffee = "record.py"
+debugging-detour = "record.py"
+headline-hop = "record.py"
+comparison-cart = "record.py"
+weekend-wayfinder = "record.py"
+paper-trail = "record.py"
+
+[analyses]
+tournament = "analyze.py"
