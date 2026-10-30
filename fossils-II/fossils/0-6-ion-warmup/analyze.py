@@ -1,24 +1,15 @@
 #!/usr/bin/env python3
 """Attribute sampled lower-tier execution to Ion compilations and template sets."""
 from collections import defaultdict
-import importlib.util
 import json
-import os
 from pathlib import Path
 import sys
 
-ROOT = Path(os.environ.get('FIREFOX_ROOT', '/home/justin/spidermonkey/firefox')).resolve()
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
+import capture
 
-
-def load(name):
-    spec = importlib.util.spec_from_file_location(name, ROOT / f'js/src/jit/{name}.py')
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-replay = load('ion_recurrence')
-warmup = load('ion_recurrence_warmup')
+replay = capture.load(capture.ROOT / 'js/src/jit/ion_recurrence.py')
+warmup = capture.load(capture.ROOT / 'js/src/jit/ion_recurrence_warmup.py')
 
 SPEEDUPS = (3, 10)
 CLASSES = ('exact', 'function', 'new')

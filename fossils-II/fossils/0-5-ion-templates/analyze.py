@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
 """Reduce a capture's raw traces to the recurrence metrics used for analysis."""
 from collections import Counter, defaultdict
-import importlib.util
 import json
-import os
 from pathlib import Path
 import sys
 
-ROOT = Path(os.environ.get('FIREFOX_ROOT', '/home/justin/spidermonkey/firefox')).resolve()
-spec = importlib.util.spec_from_file_location(
-    'ion_recurrence_replay', ROOT / 'js/src/jit/ion_recurrence_replay.py')
-replay = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(replay)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
+import capture
+
+replay = capture.load(capture.ROOT / 'js/src/jit/ion_recurrence_replay.py')
 
 
 def fraction(part, whole):
