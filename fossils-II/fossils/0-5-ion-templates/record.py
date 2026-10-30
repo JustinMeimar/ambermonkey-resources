@@ -17,7 +17,10 @@ import navbench_routes
 
 ROOT = Path(os.environ.get('FIREFOX_ROOT', '/home/justin/spidermonkey/firefox')).resolve()
 BROWSER = ROOT / 'build-browser-release/dist/bin/firefox'
-ANALYZER = ROOT / 'js/src/jit/ion_recurrence.py'
+BRANCH = 'justin/ion-recurrence/backend-savings'
+ANALYZERS = [ROOT / 'js/src/jit' / name
+             for name in ('ion_recurrence.py', 'ion_recurrence_replay.py')]
+SCHEMA = 8
 
 
 def digest(path):
@@ -54,24 +57,28 @@ def main():
         return
     with (BROWSER.parent / 'libxul.so').open('rb') as library:
         with mmap.mmap(library.fileno(), 0, access=mmap.ACCESS_READ) as contents:
-            if contents.find(b'IONREC {"schema":5,') < 0:
-                sys.exit('Rebuild the release browser with schema 5 Ion recurrence logging.')
-    spec = importlib.util.spec_from_file_location('ion_recurrence', ANALYZER)
+            if contents.find(b'IONREC {"schema":%d,' % SCHEMA) < 0:
+                sys.exit(f'Rebuild the release browser from {BRANCH} '
+                         f'(schema {SCHEMA} Ion recurrence logging).')
+    if not ANALYZERS[-1].exists():
+        sys.exit(f'{ANALYZERS[-1]} is missing; check out {BRANCH}.')
+    spec = importlib.util.spec_from_file_location('ion_recurrence_replay', ANALYZERS[-1])
     replay = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(replay)
     directory.mkdir(parents=True)
     metadata = {
-        'variant': args.variant, 'directory': str(directory), 'schema': 5,
+        'variant': args.variant, 'directory': str(directory), 'schema': SCHEMA,
         'workload': plan, 'commands': commands, 'browser': str(BROWSER),
         'libxul_sha256': digest(BROWSER.parent / 'libxul.so'),
-        'analyzer_sha256': digest(ANALYZER),
+        'analyzer_sha256': {path.name: digest(path) for path in ANALYZERS},
         'firefox_revision': subprocess.check_output(
             ['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         'started_ns': time.time_ns(),
     }
     (directory / 'firefox.diff').write_bytes(subprocess.check_output(
         ['git', 'diff', 'HEAD', '--', 'js/src'], cwd=ROOT))
-    (directory / 'ion_recurrence.py').write_bytes(ANALYZER.read_bytes())
+    for path in ANALYZERS:
+        (directory / path.name).write_bytes(path.read_bytes())
     (directory / 'runner.py').write_bytes(Path(__file__).read_bytes())
     (directory / 'manifest.json').write_text(json.dumps(metadata, indent=2) + '\n')
     env = dict(os.environ)

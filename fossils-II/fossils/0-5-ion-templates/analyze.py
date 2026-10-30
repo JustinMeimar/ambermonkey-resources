@@ -8,7 +8,8 @@ from pathlib import Path
 import sys
 
 ROOT = Path(os.environ.get('FIREFOX_ROOT', '/home/justin/spidermonkey/firefox')).resolve()
-spec = importlib.util.spec_from_file_location('ion_recurrence', ROOT / 'js/src/jit/ion_recurrence.py')
+spec = importlib.util.spec_from_file_location(
+    'ion_recurrence_replay', ROOT / 'js/src/jit/ion_recurrence_replay.py')
 replay = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(replay)
 
@@ -63,8 +64,8 @@ def self_hosted_metrics(evaluation, training):
 def main():
     observation = json.load(sys.stdin)
     report = json.loads(observation['stdout'][-1])
-    if report['schema'] != 5:
-        raise ValueError('Expected schema 5 capture')
+    if report['schema'] not in (5, 8):
+        raise ValueError('Expected a schema 5 or 8 capture')
     directory = Path(report['directory'])
     phases = {}
     for phase in ('training', 'evaluation'):

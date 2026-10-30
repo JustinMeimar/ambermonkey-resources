@@ -1,8 +1,9 @@
 # Ion template candidate experiment
 
 The benchmark variants `speedometer3` and `jetstream3`, and the ten live NavBench
-route variants, capture schema 5 Ion compilation lifecycles using the release
-browser from `justin/in-memory-cache-experiments-v157`. Each Fossil observation
+route variants, capture schema 8 Ion compilation lifecycles using the release
+browser from `justin/ion-recurrence/backend-savings`. Observations recorded
+before 2026-10-30 are schema 5, built from tag `fossil/0-5-ion-templates`. Each Fossil observation
 runs the selected workload twice, sequentially, in independent browser launches:
 training, then evaluation. There is no actual Ion cache enabled.
 
@@ -44,10 +45,11 @@ report in observation stdout. A failed phase or missing valid installed guest
 compilations fails the observation; partial logs remain available.
 
 The active replay implementation is imported directly from
-`$FIREFOX_ROOT/js/src/jit/ion_recurrence.py`; this experiment does not maintain a
-second implementation. The Fossil analyzer re-reads the raw traces named by the
+`$FIREFOX_ROOT/js/src/jit/ion_recurrence_replay.py`, which builds on the shared
+reader in `ion_recurrence.py`; this experiment does not maintain a second
+implementation. `FIREFOX_ROOT` must have the branch checked out. The Fossil analyzer re-reads the raw traces named by the
 report's `directory` and replays them with the current analyzer, so it ignores the
-report's own metrics and works on any schema-5 record whose traces remain on disk.
+report's own metrics and works on any schema 5 or 8 record whose traces remain on disk.
 System-realm compilations are excluded; guest and self-hosted compilations are
 replayed separately. Compilations without a valid key are excluded from both
 pools and counted in `invalid_key_requests`; on route runs these are a handful of
@@ -128,4 +130,5 @@ required for these engine-owned functions. Immutable flags, inline structure,
 bytecode and specialization inputs remain part of the fingerprints. Guest
 functions still require source text. A missing build ID is a recorded failure,
 not permission to match functions across builds. Use the latest observation:
-schema-4 and schema-5 keys are not interchangeable.
+schema-4 and schema-5 keys are not interchangeable. Schema 8 keeps the schema 5 keys; it changes only
+`request` events, which this replay does not use.
