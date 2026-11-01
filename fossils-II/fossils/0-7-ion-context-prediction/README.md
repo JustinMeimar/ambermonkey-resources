@@ -1,14 +1,16 @@
 # Ion context prediction experiment
 
-Asks whether the context descriptor of a function's first call, before it has
-any feedback, predicts which Ion template the function will install. A
-function is one script in one realm of one process (its label separates
+Searches the context of a function's first call, before it has any feedback,
+for signal that selects among the Ion templates recorded for it. At that call
+a predictor either dispatches one of the recorded templates or defers. An
+instance is one script in one realm of one process (its label separates
 scripts with identical source), named across runs by its source fingerprint;
-its truth is the template of its first installed root compilation, or none. Design notes:
-`~/spidermonkey/notes/10_30_2026_context_prediction_design.md`.
+its truth is the template of its first installed root compilation, or none.
+Design notes: `~/spidermonkey/notes/10_30_2026_context_prediction_design.md`
+and `11_01_2026_predictive_context_design.md`.
 
 Captures use the release shell from `justin/ion-recurrence/predictive-signal`,
-which logs `IONCTX` entries (schema 3) beside `IONREC` compilations (schema
+which logs `IONCTX` entries (schema 4) beside `IONREC` compilations (schema
 9). Each observation runs three independent launches of the same workload with
 different seeds. Two experiments are scored: `record 1, infer 2` records
 templates in run 1 and infers them in run 2; `record 1 and 2, infer 3` records
@@ -93,6 +95,20 @@ over. Each records `warm_up_count` and `warm_up_resets`, and:
 - Per frame: the function key, `pc` (the bytecode offset of the call site in
   that frame) and the tier. Interpreter and baseline frames add up to 8
   arguments; Ion frames carry none, since reading them can invalidate.
+- `returns`, on interpreter and baseline frames: the results of the calls that
+  frame completed since it began, newest first, up to 8, each with the `pc`
+  of its call op, and `returns_more` when there were more. A call is any call,
+  new, super-call, spread or eval op; getters, setters, coercions and calls
+  made by native code are not recorded. Ion frames record nothing, and calls
+  Ion inlined are invisible. Results are kept in a ring of the last 256
+  completed calls per context, tagged with the frame's address and script. An
+  address is reused once its frame returns, so an entry counts as the frame's
+  own only if no outer frame completed a call after it. `returns_bound` is the
+  depth of the outer frame that bounded the search: 1 (the caller's caller)
+  is exact; a deeper bound means intermediate frames record nothing, and a
+  frame at the same address with the same script may have contributed;
+  `null` means the ring held no bound. Baseline code records returns only if
+  it was generated while the log was enabled.
 
 A value is its type tag; an object adds its class, structural shape hash and,
 for a scripted function, its function key. Only a function's earliest entry
@@ -100,20 +116,33 @@ context is scored.
 
 ## Output
 
-For each experiment, `context` characterizes the inference run's contexts:
-functions, functions that installed a template and how many of those have a
-context, the warm-up count at each function's earliest entry, the immediate
-caller's tier (`none` for an empty stack), how many callers carried arguments,
-and how many stacks were truncated.
+For each experiment:
 
-`descriptors` holds one entry per context descriptor, a projection of the
-context (`identity`, `args(shapes)`, `caller(k,pc)`, `caller_args(k,shapes)`,
-`concat(...)`, and `oracle`, which is the truth itself). Recording maps
-`(function, descriptor)` to the outcomes it saw, a template or none. At
-inference the predictor dispatches the most common recorded outcome for the
-function's descriptor: `correct` if that is the function's outcome, `wrong` if
-not, and `no_match` if the descriptor was never recorded for the function, so
-dispatch is deferred. Counts are keyed by the number of distinct templates
-recorded for the function.
+- `checks`, per recording run and for the inference run: instances, installs,
+  installs without a context, contexts without a function key, installs with
+  an invalid template, the warm-up count at each instance's earliest entry,
+  the immediate caller's tier (`none` for an empty stack), how the caller's
+  returns were bounded (`caller`, `outer`, `none`), and truncation of stacks,
+  arguments and returns.
+- `separation`, over the recording runs: installed instances of functions
+  with two or more templates. Per descriptor, the functions (and their
+  instances) in which each descriptor key maps to one template without the
+  descriptor being unique per instance. Per context field (a flattened path
+  such as `stack[0].returns[0].value.shape`), the functions it separates the
+  same way, for fields that separate at least one. This is in-sample: it says
+  whether a disambiguating factor exists, not whether it recurs.
+- `decisions`, one entry per descriptor, a projection of the context
+  (`identity`, `args`, `caller`, `caller_args`, `returns(k,n,shapes,pc)`,
+  `concat(...)`, and `oracle`, which is the truth itself). Recording maps
+  `(function key, descriptor key)` to the outcomes it saw, a template or none.
+  At inference the predictor dispatches the most common recorded outcome, or
+  defers when that is none or the key was never recorded. A dispatch is a
+  `true_dispatch` if the template serves the instance's truth, otherwise
+  `false_dispatch_wrong`, or `false_dispatch_none` if the instance never
+  installs. A deferral is a `false_deferral` if some recorded template would
+  have served, otherwise a `true_deferral`. Counts are keyed by the number of
+  templates recorded for the function; `uncovered` counts instances with none,
+  and `ties` counts dispatches chosen among equally common outcomes. Costs of
+  each outcome are left to whoever reads the matrix.
 
-Known gaps: the return history ring is not built.
+`browse` reports the same three, with decisions replayed online.

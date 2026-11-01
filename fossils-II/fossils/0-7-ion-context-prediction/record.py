@@ -15,7 +15,7 @@ ANALYZERS = [capture.ROOT / 'js/src/jit' / name
              for name in ('ion_recurrence.py', 'ion_context.py')]
 WORKLOAD = Path(__file__).resolve().parent / 'workloads/context.js'
 LOG = 'ionRecurrence:3,ionContext:3'
-MARKERS = (b'IONREC {"schema":9,"event":"template"', b'{"schema":3,"event":"entry"')
+MARKERS = (b'IONREC {"schema":9,"event":"template"', b'{"schema":4,"event":"entry"')
 LAUNCHES = 3
 REALMS = 200
 SHELL_FLAGS = ['--ion-offthread-compile=off', '--baseline-warmup-threshold=10',
@@ -59,7 +59,7 @@ def main():
     binary = capture.SHELL if shell else capture.LIBXUL
     if not capture.contains(binary, *MARKERS):
         kind = 'shell' if shell else 'browser'
-        sys.exit(f'Rebuild the release {kind} from {BRANCH} (IONREC schema 9 and IONCTX schema 3).')
+        sys.exit(f'Rebuild the release {kind} from {BRANCH} (IONREC schema 9 and IONCTX schema 4).')
     for path in ANALYZERS:
         if not path.exists():
             sys.exit(f'{path} is missing; check out {BRANCH}.')
