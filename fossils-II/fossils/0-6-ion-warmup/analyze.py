@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Attribute sampled lower-tier execution to Ion compilations and template sets."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 from pathlib import Path
 import sys
@@ -12,7 +12,7 @@ replay = capture.load(capture.ROOT / 'js/src/jit/ion_recurrence.py')
 warmup = capture.load(capture.ROOT / 'js/src/jit/ion_recurrence_warmup.py')
 
 SPEEDUPS = (3, 10)
-CLASSES = ('exact', 'function', 'new')
+CLASSES = ('exact', 'served', 'function', 'new')
 
 
 def guest(directory, phase):
@@ -22,12 +22,12 @@ def guest(directory, phase):
 
 
 def predictions(training):
-    templates = defaultdict(lambda: defaultdict(int))
-    for r in training:
-        if r['outcome'] == 'installed':
-            templates[r['function']][r['template']] += 1
-    return {function: [t for t, _ in sorted(counts.items(), key=lambda c: -c[1])]
-            for function, counts in templates.items()}
+    counts = Counter(replay.template(r) for r in training if r['outcome'] == 'installed')
+    ranked = defaultdict(list)
+    for (function, context, feedback), _ in counts.most_common():
+        ranked[function].append({'function': function, 'context': context,
+                                 'feedback': feedback})
+    return ranked
 
 
 def total(parts):
@@ -57,9 +57,9 @@ def breakdown(chosen):
 def by_class(functions, pool):
     result = {cls: breakdown([f for f in functions if f['classes'][pool] == cls])
               for cls in CLASSES}
-    exact = result['exact']['lower'].get('js_code_ms', 0)
-    result['scaled_exact_js_code_ms'] = {f'speedup_{s}': exact * (1 - 1 / s)
-                                      for s in SPEEDUPS}
+    hit = sum(result[cls]['lower'].get('js_code_ms', 0) for cls in ('exact', 'served'))
+    result['scaled_hit_js_code_ms'] = {f'speedup_{s}': hit * (1 - 1 / s)
+                                       for s in SPEEDUPS}
     return result
 
 
@@ -69,7 +69,8 @@ def predicted(functions, ranked):
     result = {}
     for k in (1, 2):
         chosen = [f for f in functions
-                  if f['template'] in ranked.get(f['function'], [])[:k]]
+                  if any(replay.serves(t, {**f, 'feedback': frozenset(f['feedback'])})
+                         for t in ranked[f['function']][:k])]
         result[f'top{k}'] = breakdown(chosen)
     return result
 
@@ -77,8 +78,8 @@ def predicted(functions, ranked):
 def main():
     observation = json.load(sys.stdin)
     report = json.loads(observation['stdout'][-1])
-    if report['schema'] not in (7, 8):
-        raise ValueError('Expected a schema 7 or 8 capture')
+    if report['schema'] != 9:
+        raise ValueError('Expected a schema 9 capture')
     directory = Path(report['directory'])
     evaluation, invalid = guest(directory, 'evaluation')
     training, _ = guest(directory, 'training')

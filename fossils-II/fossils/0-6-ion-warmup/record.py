@@ -13,9 +13,9 @@ import navbench_routes
 BRANCH = 'justin/ion-recurrence/warmup-savings'
 ANALYZERS = [capture.ROOT / 'js/src/jit' / name
              for name in ('ion_recurrence.py', 'ion_recurrence_warmup.py')]
-SCHEMA = 8
+SCHEMA = 9
 LOG = 'ionRecurrence:3'
-# Ion keys include profiler instrumentation, so both phases are profiled alike.
+# Template contexts include profiler instrumentation, so both phases are profiled alike.
 PROFILER = {
     'MOZ_PROFILER_STARTUP': '1',
     'MOZ_PROFILER_STARTUP_FEATURES': 'js,cpu',
@@ -57,7 +57,7 @@ def main():
     if args.dry_run:
         print(json.dumps({'workload': plan, 'commands': commands}, indent=2))
         return
-    if not capture.contains(capture.LIBXUL, b'IONREC {"schema":%d,' % SCHEMA):
+    if not capture.contains(capture.LIBXUL, b'IONREC {"schema":%d,"event":"template"' % SCHEMA):
         sys.exit(f'Rebuild the release browser from {BRANCH} '
                  f'(schema {SCHEMA} Ion recurrence logging).')
     if not capture.contains(capture.LIBXUL, b'last_ic_stub_us'):

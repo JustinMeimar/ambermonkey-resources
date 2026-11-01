@@ -11,7 +11,7 @@ The variants and the training/evaluation structure are the same as in 0-5:
 each observation runs the workload in two independent browser launches with
 fresh profiles, and no cache is enabled. Build with
 `just build build-browser-release` from `justin/ion-recurrence/warmup-savings`
-(schema 8 Ion recurrence logging with the last IC stub fields), then:
+(schema 9 Ion recurrence logging with the last IC stub fields), then:
 
 ```sh
 fossil bury 0-6-ion-warmup --project ambermonkey-oopsla --variant headline-hop --iterations 1
@@ -20,8 +20,7 @@ python3 fossils/0-6-ion-warmup/record.py headline-hop --dry-run
 
 ## Capture
 
-Schema 8 `request` events on this branch (schema 7 before 2026-10-30, tag
-`fossil/0-6-ion-warmup`; the fields are the same) add the root script's profiler `label` (the string the
+Schema 9 `request` events on this branch carry the root script's profiler `label` (the string the
 Gecko profiler labels its frames with), the requesting thread's `tid`, the realm's profiler ID (`realm`), whether
 the compilation is `osr`, the `warm_up_count` at request, `process_start_us`
 (process creation on the trace's wall-anchored clock), and two milestones of the
@@ -32,13 +31,15 @@ IC stub attachment credited to the script before the request (inlined ICs count
 for their root), with `warm_up_count_at_last_ic_stub` beside it; this is the
 point JIT hints key their threshold on. `ion_threshold` is the script's Ion
 threshold at request. Milestones are zero when unrecorded. The analyzer copies these onto the
-matching `finish` record.
+matching `finish` record. Earlier observations are not readable by the current
+analyzer; tag `fossil/0-6-ion-warmup` pins the build that produced them.
 
 Both phases run the Gecko profiler from startup (`js,cpu` features, 1 ms interval,
 main and worker threads, 1 GiB buffer per process) and write a shutdown profile
 to `<phase>/profile.json`. Each sampled JS frame carries its tier: C++
 interpreter, Baseline Interpreter, Baseline or Ion. Training is profiled too,
-because Ion keys include whether profiler instrumentation was compiled in.
+because a template's context includes whether profiler instrumentation was
+compiled in.
 
 Every variant runs headless (`MOZ_HEADLESS=1`), routes included, unlike 0-5.
 Live sites may treat a headless browser differently (consent screens, bot
@@ -77,13 +78,14 @@ weighs one interval; `cpu_ms` instead weighs it by the thread CPU time since the
 previous sample.
 
 A function is a `(pid, tid, realm, label)` group of guest compilations with valid
-keys. Groups whose label is empty or realm unknown, which map to more than one
+templates. Groups whose label is empty or realm unknown, which map to more than one
 function hash, or with no installed compilation are excluded and counted. For the rest, the first
 installed compilation (earliest link) decides everything:
 
-- **Class** per template set (`runtime`, `session`, `training`): `exact` if a
-  template with its key existed, `function` if only templates for its function
-  existed, `new` otherwise.
+- **Class** per template set (`runtime`, `session`, `training`): `exact` if its
+  template `(function, context, feedback)` existed, `served` if a template that
+  serves it existed (same function and context, feedback a subset), `function`
+  if only templates for its function existed, `new` otherwise.
 - **Lower-tier time**: samples in the interpreter, Baseline Interpreter or
   Baseline before that link, by tier and by phase:
   - `feedback`: until the last IC stub attached. Warp needs this feedback, so
@@ -95,11 +97,11 @@ installed compilation (earliest link) decides everything:
     remove the backend; hints do not.
 
   A script without IC stub attachments has no `feedback` phase.
-- **Predicted**: a function whose installed template is among the training
-  session's one (`top1`) or two (`top2`) most frequently installed templates for
-  it. Its `feedback` time is the part a template chosen at first sight could
-  remove; an `exact` class alone does not establish that.
-- **Scaled**: exact-class `js_code` time times `1 - 1/s` for an assumed Ion
+- **Predicted**: a function whose installed template is served by one of the
+  training session's one (`top1`) or two (`top2`) most frequently installed
+  templates for it. Its `feedback` time is the part a template chosen at first sight could
+  remove; an `exact` or `served` class alone does not establish that.
+- **Scaled**: `js_code` time of the `exact` and `served` classes times `1 - 1/s` for an assumed Ion
   speedup `s` of 3 and 10, since with a template the function still executes, in
   Ion. Native callees run the same either way and are not scaled.
 
