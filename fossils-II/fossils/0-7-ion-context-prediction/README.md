@@ -1,17 +1,18 @@
 # Ion context prediction experiment
 
-Asks whether VM state visible at a function copy's first call, before it has any
-feedback, predicts which Ion template that copy will install. A template is the
-IONREC template key (the pointer-normalized `WarpSnapshot` hash); a copy is
-`(pid, tid, realm, function)`; the truth for a copy is the template of its first
-installed root compilation, or none. Design notes:
+Asks whether the context descriptor of a function's first call, before it has
+any feedback, predicts which Ion template the function will install. A
+function is one script in one realm of one process (its label separates
+scripts with identical source), named across runs by its source fingerprint;
+its truth is the template of its first installed root compilation, or none. Design notes:
 `~/spidermonkey/notes/10_30_2026_context_prediction_design.md`.
 
 Captures use the release shell from `justin/ion-recurrence/predictive-signal`,
-which logs `IONCTX` sights (schema 1) beside `IONREC` compilations (schema 8).
-Each observation runs three independent launches of the same workload with
-different seeds. Training on launch 1 scores against launch 2 (`1->2`), and
-training on launches 1 and 2 scores against launch 3 (`12->3`).
+which logs `IONCTX` entries (schema 3) beside `IONREC` compilations (schema
+9). Each observation runs three independent launches of the same workload with
+different seeds. Two experiments are scored: `record 1, infer 2` records
+templates in run 1 and infers them in run 2; `record 1 and 2, infer 3` records
+in runs 1 and 2 and infers in run 3.
 
 ```sh
 just build-shell-release
@@ -24,7 +25,7 @@ python3 fossils/0-7-ion-context-prediction/record.py call-context --dry-run
 ## Variants
 
 `workloads/context.js` evaluates the same small library in 200 fresh realms
-per launch, so each function has 200 copies per launch. Ion compiles on the
+per launch, so each function occurs 200 times per launch. Ion compiles on the
 main thread with low warm-up thresholds.
 
 - `call-context`: each realm reaches `sum` through either an int-array or a
@@ -46,43 +47,87 @@ launchers shared with 0-5 (`../common/browser_workloads.py`,
 fresh browser, and every content process's traces join by pid. Route launches
 see live content, so launches do not execute identical code.
 
+`browse` is one headed browser session with a fresh profile, browsed by hand
+until the browser is closed. There are no separate recording and inference
+runs: the session is replayed in time order, each function that installs is
+predicted at its first call from the templates installed before it, and its own
+template is recorded when it installs. Functions that never install are not
+scored, since nothing would be dispatched to them.
+
+## Templates
+
+A template is the IONREC triple `(function, context, feedback)`, described
+in `js/src/jit/ion-recurrence.md`: the root's function key, a hash of the
+process-wide state the code is only sound under (build, JitOptions, profiler
+instrumentation, fuse dependencies), and the set of per-site feedback hashes.
+References inside a site bind by a site-local ordinal and their structure, so
+the template does not depend on the realm or process it was compiled in.
+Truth is compared as the whole triple; `served` matching (feedback subsets)
+is not used here.
+
 ## Records
 
 Raw logs, commands, exit codes, source revision and diff, shell, analyzer and
 workload hashes are kept under
 `$FIREFOX_ROOT/artifacts/ion-context/<timestamp>-<variant>/launch-N/`.
-`report.json` holds the full tournament for both splits; `analyze.py` re-reads
-the raw logs with the current `js/src/jit/ion_context.py`, through the same
-scoring as `record.py`. Binary checks, provenance, environment and launch
-execution come from `../common/capture.py`; browser launches run through
-`../common/progress.py`, which reports trace growth and keeps logs when
-interrupted.
+`report.json` holds the capture's provenance; `analyze.py` scores the raw logs
+with the current `js/src/jit/ion_context.py`. Binary checks, provenance,
+environment and launch execution come from `../common/capture.py`; browser
+launches run through `../common/progress.py`, which reports trace growth and
+keeps logs when interrupted.
 
-## Interpretation
+## Calling context
 
-Each descriptor is a projection of a sight (`identity`, `args(shapes)`,
-`caller(k,pc)`, `caller_args(k,shapes)`, `concat(...)`, and `oracle`, which
-is the truth itself and bounds what recurrence allows). Training builds
-`(function, descriptor key) -> template counts`. At evaluation the predictor
-predicts the key's most common training template, or nothing if the key never
-occurred in training. Per copy: TP predicted the installed template, FP
-predicted another, FN predicted nothing for a copy that installed, TN
-predicted nothing for a copy that never installed. Accuracy is (TP + TN) over
-copies of functions that installed a template in training.
+An `entry` context is logged when a guest function is entered from the
+interpreter with a warm-up count of zero or a power of two, before its frame is
+pushed, so a function gets up to five before the baseline interpreter takes
+over. Each records `warm_up_count`. It records:
 
-The verdict compares descriptors on functions that had more than one template
-in training, the only place context can beat identity: `signal_found` is true
-when some descriptor predicts more of those copies correctly than `identity`,
-and `extra_correct_copies` says by how many. `ion_request` sights are scored
-separately; they see feedback, so they bound rather than answer the question.
+- `this` and `args`: the callee's receiver and up to 8 arguments, as deep
+  values.
+- `callee`: the function object as a deep value, and `environments`, the scope
+  objects it closes over, innermost first, up to 8 and stopping at the global
+  ones. Each scope gives its class, shape hash, the function key of the
+  function whose call created it, and its first 8 slot values, which are the
+  closed-over variables.
+- `stack`: up to 8 scripted frames, innermost first, so `stack[0]` is the
+  caller. Native frames (C++ built-ins, DOM) are not frames here: a callback
+  invoked through a native sees the script that called the native, and an
+  empty stack means the function was entered from native code with no script
+  below it. Self-hosted frames such as `Array.prototype.forEach` do appear.
+- Per frame: the function key, `pc` (the bytecode offset of the call site in
+  that frame), the bytecode `op` there and the tier. Interpreter and baseline
+  frames add their `this`, arguments and first 8 locals; Ion frames carry no
+  values, since reading them can invalidate.
 
-The controls behave: on `call-context`, `caller(k=1)` is 0.990 accurate on
-multi-template copies against identity's 0.782; on `identity`, nothing beats
-identity. `args(shapes=1)` does not separate `area`'s literal and `Point`
-arguments because the template key replaces shapes with ordinals, so objects
-of equal layout share a template; shapes only matter when they change the IC
-structure.
+A value is its type tag; int32 and boolean values add the value, doubles
+whether they are int32-valued or NaN, strings their length, atom, Latin-1 and
+rope flags and, up to 64 characters, a hash of the characters. An object adds
+its class, structural shape hash, dictionary mode, and, for functions, their
+function key. Arrays add length; objects with dense elements add initialized
+length, packedness and a bitmask of the value types among their first 32
+elements. A cell still in the nursery adds its allocation site kind and, when
+the site belongs to a script (allocations from baseline code), the function key
+and pc of the allocating op. Deep values also list their first 8 slot values
+and first 4 dense elements, as shallow values. Only a function's earliest entry
+context is scored.
 
-Known gaps: caller frames running in Ion carry no arguments, since reading them
-can invalidate; the shape hash does not see array element kinds; the return
-history ring is not built.
+## Output
+
+For each experiment, `context` characterizes the inference run's contexts:
+functions, functions that installed a template and how many of those have a
+context, the warm-up count at each function's earliest entry, the immediate
+caller's tier (`none` for an empty stack), how many callers carried arguments,
+and how many stacks were truncated.
+
+`descriptors` holds one entry per context descriptor, a projection of the
+context (`identity`, `args(shapes)`, `caller(k,pc)`, `caller_args(k,shapes)`,
+`concat(...)`, and `oracle`, which is the truth itself). Recording maps
+`(function, descriptor)` to the outcomes it saw, a template or none. At
+inference the predictor dispatches the most common recorded outcome for the
+function's descriptor: `correct` if that is the function's outcome, `wrong` if
+not, and `no_match` if the descriptor was never recorded for the function, so
+dispatch is deferred. Counts are keyed by the number of distinct templates
+recorded for the function.
+
+Known gaps: the return history ring is not built.

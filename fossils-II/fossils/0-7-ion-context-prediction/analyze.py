@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Re-score a capture's raw launches with the current context analyzer."""
+"""Score context descriptors: record templates in some runs and infer in another,
+or record and infer online within one browsing session."""
 import json
 from pathlib import Path
 import sys
@@ -7,18 +8,22 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import record
 
+# Recording runs and the inference run, by launch number.
+EXPERIMENTS = {'record 1, infer 2': ([1], 2), 'record 1 and 2, infer 3': ([1, 2], 3)}
+
 
 def main():
     observation = json.load(sys.stdin)
     report = json.loads(observation['stdout'][-1])
-    splits = record.score(record.capture.load(record.ANALYZERS[-1]), Path(report['directory']))
-    metrics = {}
-    for split, result in splits.items():
-        metrics[f'{split} verdict'] = result['verdict']
-        for row in result['first_sight']:
-            metrics[f'{split} {row["descriptor"]} accuracy'] = row['all']['accuracy']
-            metrics[f'{split} {row["descriptor"]} ambiguous accuracy'] = row['ambiguous']['accuracy']
-    print(json.dumps(metrics, indent=2))
+    directory = Path(report['directory'])
+    context = record.capture.load(record.ANALYZERS[-1])
+    runs = {n: context.Run(sorted(record.launch_directory(directory, n).glob('trace*.moz_log')))
+            for n in range(1, record.launches(report['variant']) + 1)}
+    if report['variant'] == record.BROWSE:
+        print(json.dumps({'online': context.evaluate_online(runs[1])}, indent=2))
+        return
+    print(json.dumps({name: context.evaluate([runs[n] for n in recorded], runs[inferred])
+                      for name, (recorded, inferred) in EXPERIMENTS.items()}, indent=2))
 
 
 if __name__ == '__main__':
