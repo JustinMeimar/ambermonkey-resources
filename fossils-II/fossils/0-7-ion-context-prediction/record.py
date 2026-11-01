@@ -15,7 +15,6 @@ ANALYZERS = [capture.ROOT / 'js/src/jit' / name
              for name in ('ion_recurrence.py', 'ion_context.py')]
 WORKLOAD = Path(__file__).resolve().parent / 'workloads/context.js'
 LOG = 'ionRecurrence:3,ionContext:3'
-MARKERS = (b'IONREC {"schema":9,"event":"template"', b'{"schema":4,"event":"entry"')
 LAUNCHES = 3
 REALMS = 200
 SHELL_FLAGS = ['--ion-offthread-compile=off', '--baseline-warmup-threshold=10',
@@ -25,6 +24,15 @@ BROWSER_VARIANTS = ('speedometer3', 'jetstream3', *navbench_routes.routes())
 # Headed sessions browsed by hand, until the browser is closed or for a fixed
 # number of seconds.
 BROWSE = {'browse': None, 'browse-1m': 60}
+
+
+def markers():
+    """The schemas the analyzers read, and the format strings a binary that
+    writes them contains."""
+    recurrence, context = (capture.load(path).SCHEMA for path in ANALYZERS)
+    return recurrence, context, (
+        f'IONREC {{"schema":{recurrence},"event":"template"'.encode(),
+        f'{{"schema":{context},"event":"entry"'.encode())
 
 
 def launches(variant):
@@ -61,13 +69,15 @@ def main():
     if args.dry_run:
         print(json.dumps({'workload': plan, 'commands': commands}, indent=2))
         return
-    binary = capture.SHELL if shell else capture.LIBXUL
-    if not capture.contains(binary, *MARKERS):
-        kind = 'shell' if shell else 'browser'
-        sys.exit(f'Rebuild the release {kind} from {BRANCH} (IONREC schema 9 and IONCTX schema 4).')
     for path in ANALYZERS:
         if not path.exists():
             sys.exit(f'{path} is missing; check out {BRANCH}.')
+    binary = capture.SHELL if shell else capture.LIBXUL
+    recurrence, context, needles = markers()
+    if not capture.contains(binary, *needles):
+        kind = 'shell' if shell else 'browser'
+        sys.exit(f'Rebuild the release {kind} from {BRANCH} '
+                 f'(IONREC schema {recurrence} and IONCTX schema {context}).')
     directory.mkdir(parents=True)
     files = [*ANALYZERS, WORKLOAD] if shell else ANALYZERS
     metadata = {
