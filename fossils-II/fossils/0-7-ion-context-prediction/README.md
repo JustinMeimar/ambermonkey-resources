@@ -3,15 +3,15 @@
 Searches the context of a function's first call, before it has any feedback,
 for signal that selects among the Ion templates recorded for it. At that call
 a predictor either dispatches one of the recorded templates or defers. An
-instance is one script in one realm of one process (its label separates
-scripts with identical source), named across runs by its source fingerprint;
-its truth is the template of its first installed root compilation, or none.
+instance is one script: its process, realm, ScriptSource id and extent in that
+source. It is named across runs by its source fingerprint; its truth is the
+template of its first installed root compilation, or none.
 Design notes: `~/spidermonkey/notes/10_30_2026_context_prediction_design.md`
 and `11_01_2026_predictive_context_design.md`.
 
 Captures use the release shell from `justin/ion-recurrence/predictive-signal`,
-which logs `IONCTX` entries (schema 4) beside `IONREC` compilations (schema
-9). Each observation runs three independent launches of the same workload with
+which logs `IONCTX` entries (schema 5) beside `IONREC` compilations (schema
+10). Each observation runs three independent launches of the same workload with
 different seeds. Two experiments are scored: `record 1, infer 2` records
 templates in run 1 and infers them in run 2; `record 1 and 2, infer 3` records
 in runs 1 and 2 and infers in run 3.
@@ -54,19 +54,20 @@ until the browser is closed; `browse-1m` is the same session, stopped after
 60 seconds. There are no separate recording and inference
 runs: the session is replayed in time order, each function that installs is
 predicted at its first call from the templates installed before it, and its own
-template is recorded when it installs. Functions that never install are not
-scored, since nothing would be dispatched to them.
+template is recorded when it installs. Instances that never install are
+scored but never recorded, since that is only known when the session ends.
 
 ## Templates
 
 A template is the IONREC triple `(function, context, feedback)`, described
 in `js/src/jit/ion-recurrence.md`: the root's function key, a hash of the
 process-wide state the code is only sound under (build, JitOptions, profiler
-instrumentation, fuse dependencies), and the set of per-site feedback hashes.
-References inside a site bind by a site-local ordinal and their structure, so
-the template does not depend on the realm or process it was compiled in.
-Truth is compared as the whole triple; `served` matching (feedback subsets)
-is not used here.
+instrumentation), and the set of per-site feedback hashes, which includes one
+site per kind of fuse the code relies on. References inside a site bind by a
+site-local ordinal and their structure, so the template does not depend on the
+realm or process it was compiled in. A recorded template is correct for an
+instance when it serves the instance's truth: equal function and context, and
+feedback that is a subset of the truth's.
 
 ## Records
 
@@ -83,8 +84,13 @@ keeps logs when interrupted.
 
 An `entry` context is logged when a guest function is entered from the
 interpreter with a warm-up count of zero or a power of two, before its frame is
-pushed, so a function gets up to five before the baseline interpreter takes
-over. Each records `warm_up_count` and `warm_up_resets`, and:
+pushed (`hook: enter`), so a function gets up to five before the baseline
+interpreter takes over. A script that already has a JitScript when it first
+runs, such as one compiled eagerly because its source ran in another realm,
+skips that path; Baseline code generated while the log is enabled logs its
+first run instead, from the frame it pushed (`hook: baseline`), once per script
+between major GCs. Each records `warm_up_count`, `warm_up_resets`, the script's
+`source`, `start` and `end`, and:
 
 - `this` and `args`: the callee's receiver and up to 8 arguments.
 - `stack`: up to 8 scripted frames, innermost first, so `stack[0]` is the
@@ -112,16 +118,19 @@ over. Each records `warm_up_count` and `warm_up_resets`, and:
   it was generated while the log was enabled.
 
 A value is its type tag; an object adds its class, structural shape hash and,
-for a scripted function, its function key. Only a function's earliest entry
-context is scored.
+for a scripted function, its function key. Only an instance's earliest entry
+context is scored, and only if it is a first run (warm-up count zero, no
+resets); otherwise it may postdate the instance's own install.
 
 ## Output
 
 For each experiment:
 
-- `checks`, per recording run and for the inference run: instances, installs,
-  installs without a context, contexts without a function key, installs with
-  an invalid template, the warm-up count at each instance's earliest entry,
+- `checks`, per recording run and for the inference run: a ledger giving every
+  request, entry and instance exactly one disposition (reading fails unless
+  each sums to what was read), OSR first installs, first entries per instance
+  (more than one means two scripts share an instance key), the hook of each
+  earliest entry, the warm-up count at each instance's earliest entry,
   the immediate caller's tier (`none` for an empty stack), how the caller's
   returns were bounded (`caller`, `outer`, `none`), and truncation of stacks,
   arguments and returns.
@@ -139,7 +148,7 @@ For each experiment:
   whether a disambiguating factor exists, not whether it recurs.
 - `decisions`, one entry per descriptor, a projection of the context
   (`identity`, `args`, `caller`, `caller_args`, `returns(k,n,shapes,pc)`,
-  `concat(...)`, and `oracle`, which is the truth itself). Recording maps
+  `concat(...)`, `instance`, unique per instance, and `oracle`). Recording maps
   `(function key, descriptor key)` to the outcomes it saw, a template or none.
   At inference the predictor dispatches the most common recorded outcome, or
   defers when that is none or the key was never recorded. A dispatch is a
@@ -147,8 +156,13 @@ For each experiment:
   `false_dispatch_wrong`, or `false_dispatch_none` if the instance never
   installs. A deferral is a `false_deferral` if some recorded template would
   have served, otherwise a `true_deferral`. Counts are keyed by the number of
-  templates recorded for the function; `uncovered` counts instances with none,
-  and `ties` counts dispatches chosen among equally common outcomes. Costs of
-  each outcome are left to whoever reads the matrix.
+  templates recorded for the function; `uncovered` counts instances with none.
+  Ties among equally common outcomes weight each choice equally, so counts can
+  be fractional; `ties` counts such decisions, `unseen_keys` the decisions
+  whose key was never recorded, and `decided` the instances scored. `oracle`
+  dispatches any recorded template that serves the truth, which bounds every
+  descriptor. `instance` can never dispatch correctly online; a nonzero
+  `true_dispatch` means a decision saw its own outcome. Costs of each outcome
+  are left to whoever reads the matrix.
 
 `browse` reports the same three, with decisions replayed online.
