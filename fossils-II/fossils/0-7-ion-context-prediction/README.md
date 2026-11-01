@@ -10,8 +10,8 @@ Design notes: `~/spidermonkey/notes/10_30_2026_context_prediction_design.md`
 and `11_01_2026_predictive_context_design.md`.
 
 Captures use the release shell from `justin/ion-recurrence/predictive-signal`,
-which logs `IONCTX` entries (schema 5) beside `IONREC` compilations (schema
-10). Each observation runs three independent launches of the same workload with
+which logs `IONCTX` entries (schema 6) beside `IONREC` compilations (schema
+11). Each observation runs three independent launches of the same workload with
 different seeds. Two experiments are scored: `record 1, infer 2` records
 templates in run 1 and infers them in run 2; `record 1 and 2, infer 3` records
 in runs 1 and 2 and infers in run 3.
@@ -63,7 +63,10 @@ A template is the IONREC triple `(function, context, feedback)`, described
 in `js/src/jit/ion-recurrence.md`: the root's function key, a hash of the
 process-wide state the code is only sound under (build, JitOptions, profiler
 instrumentation), and the set of per-site feedback hashes, which includes one
-site per kind of fuse the code relies on. References inside a site bind by a
+site per kind of fuse the code relies on. Each site is also described by its
+location (inline path and depth, kind, pc, bytecode op), its CacheIR stub kind,
+ops and field types, and a hash per part (the stub's code, each field, a
+script's bailout flags or OSR pc, and so on). References inside a site bind by a
 site-local ordinal and their structure, so the template does not depend on the
 realm or process it was compiled in. A recorded template is correct for an
 instance when it serves the instance's truth: equal function and context, and
@@ -91,6 +94,8 @@ skips that path; Baseline code generated while the log is enabled logs its
 first run instead, from the frame it pushed (`hook: baseline`), once per script
 between major GCs. Each records `warm_up_count`, `warm_up_resets`, the script's
 `source`, `start` and `end`, and:
+
+- `url`: a hash of the entered script's URL without its query or fragment.
 
 - `this` and `args`: the callee's receiver and up to 8 arguments.
 - `stack`: up to 8 scripted frames, innermost first, so `stack[0]` is the
@@ -146,12 +151,32 @@ For each experiment:
   such as `stack[0].returns[0].value.shape`), the functions it separates the
   same way, for fields that separate at least one. This is in-sample: it says
   whether a disambiguating factor exists, not whether it recurs.
-- `decisions`, one entry per descriptor, a projection of the context
-  (`identity`, `args`, `caller`, `caller_args`, `returns(k,n,shapes,pc)`,
-  `concat(...)`, `instance`, unique per instance, and `oracle`). Recording maps
+- `deltas`, over the recording runs: every pair of conflicting templates of a
+  function, compared site by site with sites aligned by location. Each
+  difference is one category: `absent` (a site only one template has),
+  `inlined_one_side` (a call only one template inlined, counted once however
+  many sites it holds), `inlined_other_script`, `kind` (the op snapshot kind
+  differs at one pc, such as an inlined call against a CacheIR call), `ir`
+  (the CacheIR stub's ops differ), `field` (same ops, a stub field differs,
+  named by its type: a different `Shape`, a different `JSObject` such as a
+  callee), `shapes`, `offsets`, or `script:`/`root:` and the part that
+  differs (`bailouts`, `osr`, `env`, ...). Reported per category: the pairs
+  it appears in, its differences, the pairs it alone explains, root against
+  inlined depth, the most common details (category, op, stub kind, field) and
+  the most common CacheIR op-sequence changes. `location_collisions` counts
+  sites sharing a location and should be zero.
+- `decisions`, per dispatch policy, one entry per descriptor, a projection of
+  the context (`identity`, `args`, `url`, `caller`, `caller_args`,
+  `returns(k,n,shapes,pc)`, `concat(...)`, `instance`, unique per instance,
+  and `oracle`, scored once under `mode`). Recording maps
   `(function key, descriptor key)` to the outcomes it saw, a template or none.
-  At inference the predictor dispatches the most common recorded outcome, or
-  defers when that is none or the key was never recorded. A dispatch is a
+  At inference the policy chooses: `mode` dispatches the most common recorded
+  outcome, or defers when that is none; `serve` dispatches the template in T
+  that serves the most recorded outcomes, deferring unless that beats the
+  never-installed count; `unanimous` dispatches only a template in T that
+  serves every recorded outcome, none of them never installed, and
+  `unanimous2` also needs two or more. Every policy defers when the key was
+  never recorded. A dispatch is a
   `true_dispatch` if the template serves the instance's truth, otherwise
   `false_dispatch_wrong`, or `false_dispatch_none` if the instance never
   installs. A deferral is a `false_deferral` if some recorded template would
