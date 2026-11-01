@@ -19,6 +19,7 @@ comparison-cart = "record.py"
 weekend-wayfinder = "record.py"
 paper-trail = "record.py"
 browse = "record.py"
+browse-1m = "record.py"
 
 [analyses]
 descriptors = "analyze.py"

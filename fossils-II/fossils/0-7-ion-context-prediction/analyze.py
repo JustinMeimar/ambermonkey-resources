@@ -19,7 +19,7 @@ def main():
     context = record.capture.load(record.ANALYZERS[-1])
     runs = {n: context.Run(sorted(record.launch_directory(directory, n).glob('trace*.moz_log')))
             for n in range(1, record.launches(report['variant']) + 1)}
-    if report['variant'] == record.BROWSE:
+    if report['variant'] in record.BROWSE:
         print(json.dumps({'online': context.evaluate_online(runs[1])}, indent=2))
         return
     print(json.dumps({name: context.evaluate([runs[n] for n in recorded], runs[inferred])

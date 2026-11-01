@@ -22,30 +22,35 @@ SHELL_FLAGS = ['--ion-offthread-compile=off', '--baseline-warmup-threshold=10',
                '--ion-warmup-threshold=100']
 SHELL_VARIANTS = ('call-context', 'identity')
 BROWSER_VARIANTS = ('speedometer3', 'jetstream3', *navbench_routes.routes())
-# One headed session browsed by hand until the browser is closed.
-BROWSE = 'browse'
+# Headed sessions browsed by hand, until the browser is closed or for a fixed
+# number of seconds.
+BROWSE = {'browse': None, 'browse-1m': 60}
 
 
 def launches(variant):
-    return 1 if variant == BROWSE else LAUNCHES
+    return 1 if variant in BROWSE else LAUNCHES
 
 
 def launch_directory(directory, launch):
     return directory / f'launch-{launch}'
 
 
+def profile_directory(capture_dir):
+    return capture_dir.with_name(f'{capture_dir.name}-profile')
+
+
 def command(variant, plan, capture_dir, launch):
     if variant in SHELL_VARIANTS:
         return [str(capture.SHELL), *SHELL_FLAGS, str(WORKLOAD), str(launch),
                 str(REALMS), variant]
-    if variant == BROWSE:
-        return [str(capture.BROWSER), '-no-remote', '-profile', str(capture_dir / 'profile')]
+    if variant in BROWSE:
+        return [str(capture.BROWSER), '-no-remote', '-profile', str(profile_directory(capture_dir))]
     return capture.browser_command(variant, plan, capture_dir, LOG)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('variant', choices=(*SHELL_VARIANTS, *BROWSER_VARIANTS, BROWSE))
+    parser.add_argument('variant', choices=(*SHELL_VARIANTS, *BROWSER_VARIANTS, *BROWSE))
     parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
     shell = args.variant in SHELL_VARIANTS
@@ -75,12 +80,13 @@ def main():
     env = capture.environment(plan, browser=not shell)
     for launch, invocation in commands.items():
         capture_dir = launch_directory(directory, launch)
-        if args.variant == BROWSE:
-            (capture_dir / 'profile').mkdir(parents=True)
+        if args.variant in BROWSE:
+            profile_directory(capture_dir).mkdir(parents=True)
             env = {**env, 'MOZ_LOG': f'{LOG},sync',
                    'MOZ_LOG_FILE': str(capture_dir / 'trace%PID')}
         error = (capture.run_shell(invocation, capture_dir, env, LOG) if shell
-                 else capture.run_browser(invocation, capture_dir, env, plan))
+                 else capture.run_browser(invocation, capture_dir, env, plan,
+                                          duration=BROWSE.get(args.variant)))
         if error:
             sys.exit(f'launch {launch}: {error}')
     if capture.digest(binary) != metadata['binary_sha256']:

@@ -50,7 +50,8 @@ fresh browser, and every content process's traces join by pid. Route launches
 see live content, so launches do not execute identical code.
 
 `browse` is one headed browser session with a fresh profile, browsed by hand
-until the browser is closed. There are no separate recording and inference
+until the browser is closed; `browse-1m` is the same session, stopped after
+60 seconds. There are no separate recording and inference
 runs: the session is replayed in time order, each function that installs is
 predicted at its first call from the templates installed before it, and its own
 template is recorded when it installs. Functions that never install are not

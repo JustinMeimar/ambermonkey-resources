@@ -94,16 +94,17 @@ def environment(plan=None, browser=True, drop=()):
     return env
 
 
-def run_browser(command, capture, env, plan=None, prefs=None):
-    """Runs one browser launch into |capture| and validates route visits.
-    Returns an error message, or None."""
+def run_browser(command, capture, env, plan=None, prefs=None, duration=None):
+    """Runs one browser launch into |capture|, stopping it after |duration|
+    seconds if given, and validates route visits. Returns an error message, or
+    None."""
     capture.mkdir(parents=True)
     if plan:
         navbench_routes.prepare_profile(ROOT, capture)
         with (capture / 'profile/user.js').open('a') as user:
             for name, value in (prefs or {}).items():
                 user.write(f'user_pref("{name}", {value});\n')
-    status = run_logged(command, ROOT, env, capture)
+    status = run_logged(command, ROOT, env, capture, duration)
     (capture / 'exit-code.json').write_text(json.dumps(status) + '\n')
     if status:
         return f'exited {status}; see {capture / "harness.log"}'
