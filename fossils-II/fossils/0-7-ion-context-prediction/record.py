@@ -13,6 +13,8 @@ import navbench_routes
 BRANCH = 'justin/ion-recurrence/predictive-signal'
 ANALYZERS = [capture.ROOT / 'js/src/jit' / name
              for name in ('ion_recurrence.py', 'ion_context.py')]
+# The default search grid the context analyzer scores.
+GRID = capture.ROOT / 'js/src/jit/ion_context_grid.py'
 WORKLOAD = Path(__file__).resolve().parent / 'workloads/context.js'
 LOG = 'ionRecurrence:3,ionContext:3'
 LAUNCHES = 3
@@ -69,7 +71,7 @@ def main():
     if args.dry_run:
         print(json.dumps({'workload': plan, 'commands': commands}, indent=2))
         return
-    for path in ANALYZERS:
+    for path in (*ANALYZERS, GRID):
         if not path.exists():
             sys.exit(f'{path} is missing; check out {BRANCH}.')
     binary = capture.SHELL if shell else capture.LIBXUL
@@ -79,7 +81,7 @@ def main():
         sys.exit(f'Rebuild the release {kind} from {BRANCH} '
                  f'(IONREC schema {recurrence} and IONCTX schema {context}).')
     directory.mkdir(parents=True)
-    files = [*ANALYZERS, WORKLOAD] if shell else ANALYZERS
+    files = [*ANALYZERS, GRID, WORKLOAD] if shell else [*ANALYZERS, GRID]
     metadata = {
         'variant': args.variant, 'directory': str(directory), 'workload': plan,
         'commands': commands, 'realms': REALMS if shell else None,

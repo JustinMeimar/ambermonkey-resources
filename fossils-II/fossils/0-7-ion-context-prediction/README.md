@@ -165,10 +165,16 @@ For each experiment:
   inlined depth, the most common details (category, op, stub kind, field) and
   the most common CacheIR op-sequence changes. `location_collisions` counts
   sites sharing a location and should be zero.
-- `decisions`, per dispatch policy, one entry per descriptor, a projection of
-  the context (`identity`, `args`, `url`, `caller`, `caller_args`,
-  `returns(k,n,shapes,pc)`, `concat(...)`, `instance`, unique per instance,
-  and `oracle`, scored once under `mode`). Recording maps
+- `decisions`, by judge, then policy, then descriptor. The search grid comes
+  from `js/src/jit/ion_context_grid.py`, or from a `grid.py` beside
+  `analyze.py` if one exists; a grid module's `register(grid)` adds
+  descriptors, policies and judges by name, with parameter lists expanded
+  into one entry each, and every combination is scored in a single replay.
+  The default descriptors are projections of the context (`identity`,
+  `args`, `url`, `caller`, `caller_args`, `returns(k,n,shapes,pc)`,
+  `concat(...)`, and `instance`, unique per instance). `oracle` is a policy
+  that sees the truth, so it is scored once, under descriptor `*`. The
+  default judge is `strict`. Recording maps
   `(function key, descriptor key)` to the outcomes it saw, a template or none.
   At inference the policy chooses: `mode` dispatches the most common recorded
   outcome, or defers when that is none; `serve` dispatches the template in T
