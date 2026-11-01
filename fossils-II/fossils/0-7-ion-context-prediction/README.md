@@ -81,35 +81,21 @@ keeps logs when interrupted.
 An `entry` context is logged when a guest function is entered from the
 interpreter with a warm-up count of zero or a power of two, before its frame is
 pushed, so a function gets up to five before the baseline interpreter takes
-over. Each records `warm_up_count`. It records:
+over. Each records `warm_up_count` and `warm_up_resets`, and:
 
-- `this` and `args`: the callee's receiver and up to 8 arguments, as deep
-  values.
-- `callee`: the function object as a deep value, and `environments`, the scope
-  objects it closes over, innermost first, up to 8 and stopping at the global
-  ones. Each scope gives its class, shape hash, the function key of the
-  function whose call created it, and its first 8 slot values, which are the
-  closed-over variables.
+- `this` and `args`: the callee's receiver and up to 8 arguments.
 - `stack`: up to 8 scripted frames, innermost first, so `stack[0]` is the
-  caller. Native frames (C++ built-ins, DOM) are not frames here: a callback
-  invoked through a native sees the script that called the native, and an
-  empty stack means the function was entered from native code with no script
-  below it. Self-hosted frames such as `Array.prototype.forEach` do appear.
+  caller, and `stack_more` when there were more. Native frames (C++ built-ins,
+  DOM) are not frames here: a callback invoked through a native sees the
+  script that called the native, and an empty stack means the function was
+  entered from native code with no script below it. Self-hosted frames such as
+  `Array.prototype.forEach` do appear.
 - Per frame: the function key, `pc` (the bytecode offset of the call site in
-  that frame), the bytecode `op` there and the tier. Interpreter and baseline
-  frames add their `this`, arguments and first 8 locals; Ion frames carry no
-  values, since reading them can invalidate.
+  that frame) and the tier. Interpreter and baseline frames add up to 8
+  arguments; Ion frames carry none, since reading them can invalidate.
 
-A value is its type tag; int32 and boolean values add the value, doubles
-whether they are int32-valued or NaN, strings their length, atom, Latin-1 and
-rope flags and, up to 64 characters, a hash of the characters. An object adds
-its class, structural shape hash, dictionary mode, and, for functions, their
-function key. Arrays add length; objects with dense elements add initialized
-length, packedness and a bitmask of the value types among their first 32
-elements. A cell still in the nursery adds its allocation site kind and, when
-the site belongs to a script (allocations from baseline code), the function key
-and pc of the allocating op. Deep values also list their first 8 slot values
-and first 4 dense elements, as shallow values. Only a function's earliest entry
+A value is its type tag; an object adds its class, structural shape hash and,
+for a scripted function, its function key. Only a function's earliest entry
 context is scored.
 
 ## Output
