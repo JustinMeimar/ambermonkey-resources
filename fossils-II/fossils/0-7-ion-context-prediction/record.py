@@ -82,6 +82,7 @@ def main():
         capture_dir = launch_directory(directory, launch)
         if args.variant in BROWSE:
             profile_directory(capture_dir).mkdir(parents=True)
+            capture.write_prefs(profile_directory(capture_dir), capture.TRACE_PREFS)
             env = {**env, 'MOZ_LOG': f'{LOG},sync',
                    'MOZ_LOG_FILE': str(capture_dir / 'trace%PID')}
         error = (capture.run_shell(invocation, capture_dir, env, LOG) if shell

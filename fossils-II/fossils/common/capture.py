@@ -18,6 +18,9 @@ LIBXUL = BROWSER.parent / 'libxul.so'
 SHELL = ROOT / 'build-shell-release/dist/bin/js'
 MOZCONFIG = ROOT.parent / 'ambermonkey/mozconfigs/browser-release.mozconfig'
 INHERITED_LOGGING = ('MOZ_LOG', 'MOZ_LOG_FILE', 'IONFLAGS', 'JS_SPECIALIZATION_HINTS')
+# Content processes forked from the fork server inherit its open log file, so
+# they would interleave lines in one trace instead of writing one each.
+TRACE_PREFS = {'dom.ipc.forkserver.enable': 'false'}
 
 
 def digest(path):
@@ -63,7 +66,7 @@ def browser_command(variant, plan, capture, log, extra=None, prefs=None):
                                                    environment)
     command = raptor_command(['./mach'], BROWSER, variant,
                              {**environment, 'MOZ_HEADLESS': '1'})
-    for name, value in (prefs or {}).items():
+    for name, value in {**TRACE_PREFS, **(prefs or {})}.items():
         command.extend(['--setpref', f'{name}={value}'])
     return command
 
@@ -94,6 +97,12 @@ def environment(plan=None, browser=True, drop=()):
     return env
 
 
+def write_prefs(profile, prefs):
+    with (profile / 'user.js').open('a') as user:
+        for name, value in prefs.items():
+            user.write(f'user_pref("{name}", {value});\n')
+
+
 def run_browser(command, capture, env, plan=None, prefs=None, duration=None):
     """Runs one browser launch into |capture|, stopping it after |duration|
     seconds if given, and validates route visits. Returns an error message, or
@@ -101,9 +110,7 @@ def run_browser(command, capture, env, plan=None, prefs=None, duration=None):
     capture.mkdir(parents=True)
     if plan:
         navbench_routes.prepare_profile(ROOT, capture)
-        with (capture / 'profile/user.js').open('a') as user:
-            for name, value in (prefs or {}).items():
-                user.write(f'user_pref("{name}", {value});\n')
+        write_prefs(capture / 'profile', {**TRACE_PREFS, **(prefs or {})})
     status = run_logged(command, ROOT, env, capture, duration)
     (capture / 'exit-code.json').write_text(json.dumps(status) + '\n')
     if status:
