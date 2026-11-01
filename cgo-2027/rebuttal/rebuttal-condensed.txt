@@ -66,11 +66,21 @@ Q1: Novelty: see Common response 1.
 Q2: Utility of Baseline compiled functions:
 -------------------------------------------
 
-Correct: Table 3 shows limited recurrence of Baseline compiled
-function bodies between guest workloads. However, the utility of AOT
-Baseline compilation is well justified because: (1) self-hosted code
-provides roughly 5% and 4% improvement on Speedometer 3.1 and Octane; (2)
-AOT Baseline compilation is essential for oracle configurations, which
+
+Correct, Table 3 shows limited recurrence of Baseline compiled function
+bodies between guest workloads. However, the utility of AOT Baseline
+compilation is well justified because: (1) self-hosted code provides
+improvements of roughly 5% on Speedometer 3.1 and 4% over the IC-only corus
+on Octane; (2) AOT Baseline compilation is essential for oracle
+configurations, which effectively use AmberMonkey as an AOT Baseline
+JavaScript compiler. Figures 5 and 6 show significant speedups from an
+oracle configuration.
+
+Correct, Table 3 shows limited recurrence of Baseline compiled function
+bodies between guest workloads. However, the utility of AOT Baseline
+compilation is well justified because: (1) self-hosted code provides
+improvements of roughly 5% on Speedometer 3.1 and 4% on Octane; (2) AOT
+Baseline compilation is essential for oracle configurations, which
 effectively use AmberMonkey as an AOT Baseline JavaScript compiler. Figures
 5 and 6 show significant speedups from an oracle configuration.
 
@@ -115,18 +125,18 @@ Octane 2.0 and Speedometer 3.1 workloads.
 Reviewer C:
 ===========
 
-JavaScriptCore (JSC) provides a JIT-disabled mode through its Low-Level
-Interpreter (LLInt). Measuring its performance relative to a default
-configuration will provide another production-grade browser to contextualize
-AmberMonkey. We will add this comparison to Figure 6, providing another
-direct comparison with a production JavaScript engine.
+JavaScriptCore (JSC) does indeed provide a JIT-disabled mode through its
+Low-Level Interpreter (LLInt). Measuring its performance relative to a
+default configuration will provide another production-grade browser to
+contextualize AmberMonkey. This is a prudent comparison which we will
+add to Figure 6.
 
-V8 snapshots pre-initialize the JavaScript heap, allowing guest bytecode to
-be deserialized extremely quickly. While the specialization of guest
-bytecode is similar to AmberMonkey's oracle configuration by way of a fixed
-input, V8 snapshots are primarily geared towards startup. AmberMonkey aims
-to reclaim steady-state performance through AOT compiled JIT artifacts. We
-will discuss V8 snapshots in the related work section.
+The referenced feature of V8 heap snapshotting allows guest bytecode to be
+deserialized extremely quickly. While the specialization of guest bytecode
+is similar to AmberMonkey's oracle configuration, by way of a fixed input,
+V8 snapshots are primarily geared towards startup. AmberMonkey aims to
+reclaim steady-state performance through AOT compiled JIT artifacts. V8
+snapshots will be discussed in the related work section.
 
 One issue with supporting Hop in the evaluation is that it cannot support
 web workloads such as Speedometer. Additionally, the original paper excluded
@@ -137,9 +147,10 @@ explain this reasoning in the related work.
 Novelty: see Common response 1.
 
 A time-per-tier execution graph would illustrate that Baseline tiers are
-transitory in default compilation, but are the top tier in AmberMonkey.
-While interesting, the page limit is tight. Moreover, our Speedometer 3.1 data
-on this suggests most time is spent in non-engine execution, such as layout.
+transitory under default compilation, but becomes the highest execution tier
+in AmberMonkey. While interesting, the page limit is tight. Moreover, our
+Speedometer 3.1 data on this suggests most time is spent in non-engine
+execution, such as layout, DOM and rendering.
 
 Reviewer D:
 ===========

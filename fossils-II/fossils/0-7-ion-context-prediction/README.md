@@ -126,7 +126,12 @@ For each experiment:
   returns were bounded (`caller`, `outer`, `none`), and truncation of stacks,
   arguments and returns.
 - `separation`, over the recording runs: installed instances of functions
-  with two or more templates. Per descriptor, the functions (and their
+  with two or more templates, split by how their templates differ.
+  `coverage`: every pair is ordered by feedback inclusion, so only how much
+  feedback was gathered before compiling differs. `conflicting`: some pair
+  has the same context but neither feedback contains the other. `context`:
+  some pair differs in context. First-call context can only select among
+  conflicting templates. Each kind reports, per descriptor, the functions (and their
   instances) in which each descriptor key maps to one template without the
   descriptor being unique per instance. Per context field (a flattened path
   such as `stack[0].returns[0].value.shape`), the functions it separates the
