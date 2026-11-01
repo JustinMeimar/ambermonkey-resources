@@ -8,6 +8,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
 import capture
 
+recurrence = capture.load(capture.ROOT / 'js/src/jit/ion_recurrence.py')
 replay = capture.load(capture.ROOT / 'js/src/jit/ion_recurrence_replay.py')
 
 
@@ -33,11 +34,12 @@ def guest_metrics(evaluation, training):
         hit_cpu = sum(t.get('hit_backend_cpu_us', 0) for t in report['by_thread'].values())
         metrics[f'{name}_hit_fraction'] = fraction(totals['candidate_hits'], len(evaluation))
         metrics[f'{name}_hit_cpu_fraction'] = fraction(hit_cpu, cpu)
-        metrics[f'{name}_identity_only_fraction'] = fraction(
-            totals.get('identity_only_hits', 0), len(evaluation))
+        metrics[f'{name}_served_fraction'] = fraction(totals.get('served', 0), len(evaluation))
+        metrics[f'{name}_function_only_fraction'] = fraction(
+            totals.get('function', 0), len(evaluation))
     templates = defaultdict(Counter)
     for r in evaluation:
-        templates[r['function']][r['template']] += 1
+        templates[r['function']][recurrence.template(r)] += 1
     for k in (1, 2):
         covered = sum(c for t in templates.values() for _, c in t.most_common(k))
         metrics[f'top{k}_template_coverage'] = fraction(covered, len(evaluation))
@@ -53,16 +55,18 @@ def self_hosted_metrics(evaluation, training):
         totals = reports[name]['totals']
         metrics[f'self_hosted_{name}_hit_fraction'] = fraction(
             totals['candidate_hits'], len(evaluation))
-        metrics[f'self_hosted_{name}_identity_only_fraction'] = fraction(
-            totals.get('identity_only_hits', 0), len(evaluation))
+        metrics[f'self_hosted_{name}_served_fraction'] = fraction(
+            totals.get('served', 0), len(evaluation))
+        metrics[f'self_hosted_{name}_function_only_fraction'] = fraction(
+            totals.get('function', 0), len(evaluation))
     return metrics
 
 
 def main():
     observation = json.load(sys.stdin)
     report = json.loads(observation['stdout'][-1])
-    if report['schema'] not in (5, 8):
-        raise ValueError('Expected a schema 5 or 8 capture')
+    if report['schema'] != 9:
+        raise ValueError('Expected a schema 9 capture')
     directory = Path(report['directory'])
     phases = {}
     for phase in ('training', 'evaluation'):

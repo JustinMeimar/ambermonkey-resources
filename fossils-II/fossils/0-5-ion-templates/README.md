@@ -1,9 +1,10 @@
 # Ion template candidate experiment
 
 The benchmark variants `speedometer3` and `jetstream3`, and the ten live NavBench
-route variants, capture schema 8 Ion compilation lifecycles using the release
-browser from `justin/ion-recurrence/backend-savings`. Observations recorded
-before 2026-10-30 are schema 5, built from tag `fossil/0-5-ion-templates`. Each Fossil observation
+route variants, capture schema 9 Ion compilation lifecycles using the release
+browser from `justin/ion-recurrence/backend-savings`. Earlier observations are
+not readable by the current analyzer; tag `fossil/0-5-ion-templates` pins the
+build that produced them. Each Fossil observation
 runs the selected workload twice, sequentially, in independent browser launches:
 training, then evaluation. There is no actual Ion cache enabled.
 
@@ -49,7 +50,7 @@ The active replay implementation is imported directly from
 reader in `ion_recurrence.py`; this experiment does not maintain a second
 implementation. `FIREFOX_ROOT` must have the branch checked out. The Fossil analyzer re-reads the raw traces named by the
 report's `directory` and replays them with the current analyzer, so it ignores the
-report's own metrics and works on any schema 5 or 8 record whose traces remain on disk.
+report's own metrics and works on any schema 9 record whose traces remain on disk.
 System-realm compilations are excluded; guest and self-hosted compilations are
 replayed separately. Compilations without a valid key are excluded from both
 pools and counted in `invalid_key_requests`; on route runs these are a handful of
@@ -85,23 +86,29 @@ Each evaluation compilation is replayed against three donor pools:
 
 Per pool, guest compilations report:
 
-- `*_hit_fraction`: share of requests whose exact `(function, template)` key had
-  a donor.
-- `*_hit_cpu_fraction`: share of backend CPU spent on those requests.
-- `*_identity_only_fraction`: share of requests whose function had a donor, but
-  only under different templates. The remainder are functions with no donor.
+- `*_hit_fraction`: share of requests served by a donor, exactly or by
+  subsumption.
+- `*_served_fraction`: the part of those hits whose donor template differs
+  from the request's but serves it.
+- `*_hit_cpu_fraction`: share of backend CPU spent on hit requests.
+- `*_function_only_fraction`: share of requests whose function had a donor, but
+  none that serves it. The remainder are functions with no donor.
+
+A template is the triple `(function, context, feedback)`; a donor serves a
+request when function and context are equal and the donor's feedback sites are
+a subset of the request's (see `js/src/jit/ion-recurrence.md`).
 
 The other guest metrics are `requests`, `backend_cpu_ms`, `top1_template_coverage`
-and `top2_template_coverage` (share of requests served if each function kept only
-its one or two most frequent templates), and `fingerprint_overhead` (key
+and `top2_template_coverage` (share of requests whose exact template is among its
+function's one or two most frequent), and `fingerprint_overhead` (key
 computation elapsed time over backend CPU). Self-hosted compilations report
-`self_hosted_requests` plus hit and identity-only fractions for the `session`
-and `training` pools.
+`self_hosted_requests` plus hit, served and function-only fractions for the
+`session` and `training` pools.
 
 Backend CPU is helper-thread work, not page time or benchmark speedup.
 
-The key preserves recorded specialization inputs modulo pointer bindings; it
-does not establish exact semantic type-profile equivalence or safe machine-code
+The template preserves recorded specialization inputs, with pointers bound by
+structure; it does not establish exact semantic type-profile equivalence or safe machine-code
 reuse. The model assumes unlimited capacity, no lookup/binding costs, and the
 observed request schedule. Instrumentation and synchronous logging add overhead.
 These runs measure recurrence candidates and associated compilation work, not
@@ -112,23 +119,5 @@ availability therefore does not yet yield an estimate of warmup savings. The
 `training` pool measures compilation candidates available from a prior run,
 not time saved by bypassing the JIT warmup lifecycle.
 
-Schema 4 adds explicit `key_failures` breakdowns, including request counts,
-outcomes and backend CPU/elapsed cost. Source failures distinguish the root,
-guest inlinees and self-hosted inlinees, and identify absent source text, empty
-extent, extent outside source bounds, or a null result from `substringChars`.
-Other reasons are snapshot not described, reference-map allocation failure, and
-zero fingerprint. Combined reasons form one category to prevent double-counting.
-`substring_chars_failed` names the precise failing API; its return value cannot
-distinguish allocation from decompression failure. The analyzer rejects older
-reports that did not record these reasons. Use `--last 1` for the new capture
-rather than combining it with the previous schema-3 observations.
-
-Schema 5 identifies self-hosted functions by the engine's script-transcoding
-build ID and their retained source start/end positions. Stencil instantiation
-preserves these positions, including nested functions. Source text is not
-required for these engine-owned functions. Immutable flags, inline structure,
-bytecode and specialization inputs remain part of the fingerprints. Guest
-functions still require source text. A missing build ID is a recorded failure,
-not permission to match functions across builds. Use the latest observation:
-schema-4 and schema-5 keys are not interchangeable. Schema 8 keeps the schema 5 keys; it changes only
-`request` events, which this replay does not use.
+The capture's own reports break invalid templates down by reason
+(`key_failures`); the bits are documented in `js/src/jit/ion-recurrence.md`.
