@@ -11,10 +11,9 @@ and `11_01_2026_predictive_context_design.md`.
 
 Captures use the release shell from `justin/ion-recurrence/predictive-signal`,
 which logs `IONCTX` entries, IC changes and request profiles (schema 8) beside `IONREC` compilations (schema
-11). Each observation runs three independent launches of the same workload with
-different seeds. Two experiments are scored: `record 1, infer 2` records
-templates in run 1 and infers them in run 2; `record 1 and 2, infer 3` records
-in runs 1 and 2 and infers in run 3.
+11). Each observation runs two independent launches of the same workload with
+different seeds, and one experiment is scored: `record 1, infer 2` records
+templates in run 1 and infers them in run 2.
 
 ```sh
 just build-shell-release

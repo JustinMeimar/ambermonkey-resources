@@ -17,7 +17,7 @@ ANALYZERS = [capture.ROOT / 'js/src/jit' / name
 PREDICTORS = capture.ROOT / 'js/src/jit/ion_context_predictors.py'
 WORKLOAD = Path(__file__).resolve().parent / 'workloads/context.js'
 LOG = 'ionRecurrence:3,ionContext:3'
-LAUNCHES = 3
+LAUNCHES = 2
 REALMS = 200
 SHELL_FLAGS = ['--ion-offthread-compile=off', '--baseline-warmup-threshold=10',
                '--ion-warmup-threshold=100']

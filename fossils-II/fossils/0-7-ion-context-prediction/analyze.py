@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import record
 
 # Recording runs and the inference run, by launch number.
-EXPERIMENTS = {'record 1, infer 2': ([1], 2), 'record 1 and 2, infer 3': ([1, 2], 3)}
+EXPERIMENTS = {'record 1, infer 2': ([1], 2)}
 # A predictors.py beside this script replaces the default predictors; it can
 # extend them by calling ion_context_predictors.register from its own register.
 PREDICTORS = Path(__file__).resolve().parent / 'predictors.py'
