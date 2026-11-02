@@ -23,3 +23,7 @@ browse-1m = "record.py"
 
 [analyses]
 descriptors = "analyze.py"
+
+[artifacts.explorer]
+script = "emit_explorer.py"
+analysis = "descriptors"
