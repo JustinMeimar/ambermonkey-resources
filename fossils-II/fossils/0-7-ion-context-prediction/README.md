@@ -10,7 +10,7 @@ Design notes: `~/spidermonkey/notes/10_30_2026_context_prediction_design.md`
 and `11_01_2026_predictive_context_design.md`.
 
 Captures use the release shell from `justin/ion-recurrence/predictive-signal`,
-which logs `IONCTX` entries, IC changes and request profiles (schema 7) beside `IONREC` compilations (schema
+which logs `IONCTX` entries, IC changes and request profiles (schema 8) beside `IONREC` compilations (schema
 11). Each observation runs three independent launches of the same workload with
 different seeds. Two experiments are scored: `record 1, infer 2` records
 templates in run 1 and infers them in run 2; `record 1 and 2, infer 3` records
@@ -36,9 +36,8 @@ main thread with low warm-up thresholds.
   should predict it and identity should not.
 - `identity`: one caller per kernel picks the argument types at random, so
   context adds no signal over the function itself. Caller descriptors should
-  do no better than the `identity` descriptor; only argument shapes
-  can separate `area`'s templates, and nothing separates `sum`'s, because the
-  shape hash does not see element types.
+  do no better than the `identity` descriptor, since nothing the entry
+  context logs separates either kernel's templates.
 
 These are controls for the pipeline, not results.
 
@@ -100,9 +99,6 @@ Ion runs are not counted. Each records `warm_up_count`, `warm_up_resets`,
 `calls` (zero without a JitScript), the script's `source`, `start` and
 `end`, and:
 
-- `url`: a hash of the entered script's URL without its query or fragment.
-
-- `this` and `args`: the callee's receiver and up to 8 arguments.
 - `stack`: up to 8 scripted frames, innermost first, so `stack[0]` is the
   caller, and `stack_more` when there were more. Native frames (C++ built-ins,
   DOM) are not frames here: a callback invoked through a native sees the
@@ -110,22 +106,7 @@ Ion runs are not counted. Each records `warm_up_count`, `warm_up_resets`,
   entered from native code with no script below it. Self-hosted frames such as
   `Array.prototype.forEach` do appear.
 - Per frame: the function key, `pc` (the bytecode offset of the call site in
-  that frame) and the tier. Interpreter and baseline frames add up to 8
-  arguments; Ion frames carry none, since reading them can invalidate.
-- `returns`, on interpreter and baseline frames: the results of the calls that
-  frame completed since it began, newest first, up to 8, each with the `pc`
-  of its call op, and `returns_more` when there were more. A call is any call,
-  new, super-call, spread or eval op; getters, setters, coercions and calls
-  made by native code are not recorded. Ion frames record nothing, and calls
-  Ion inlined are invisible. Results are kept in a ring of the last 256
-  completed calls per context, tagged with the frame's address and script. An
-  address is reused once its frame returns, so an entry counts as the frame's
-  own only if no outer frame completed a call after it. `returns_bound` is the
-  depth of the outer frame that bounded the search: 1 (the caller's caller)
-  is exact; a deeper bound means intermediate frames record nothing, and a
-  frame at the same address with the same script may have contributed;
-  `null` means the ring held no bound. Baseline code records returns only if
-  it was generated while the log was enabled.
+  that frame) and the tier.
 
 An IC is described by its `pc`, `mode` (0 specialized, 1 megamorphic, 2
 generic), the fallback's entered count, whether it failed to attach since its
@@ -151,8 +132,7 @@ its entered count. The engine logs only changes, never chosen moments:
 Both are skipped (`skipped: gc`) while an incremental GC is in progress,
 since stubs hold weak pointers.
 
-A value is its type tag; an object adds its class, structural shape hash and,
-for a scripted function, its function key. Only an instance's earliest entry
+Only an instance's earliest entry
 context is scored, and only if it is a first run (warm-up count zero, no
 resets); otherwise it may postdate the instance's own install.
 
@@ -165,9 +145,8 @@ For each experiment:
   each sums to what was read), OSR first installs, first entries per instance
   (more than one means two scripts share an instance key), the hook of each
   earliest entry, the warm-up count at each instance's earliest entry,
-  the immediate caller's tier (`none` for an empty stack), how the caller's
-  returns were bounded (`caller`, `outer`, `none`), and truncation of stacks,
-  arguments and returns. Profiles per point, profiles logged after their
+  the immediate caller's tier (`none` for an empty stack), and truncated
+  stacks. Profiles per point, profiles logged after their
   instance's install, and whether each install's own request profile admits
   its template (`stubs` and `fields` levels; it should, except where Warp
   folded stubs or the ICs changed between the profile and the snapshot).
@@ -180,7 +159,7 @@ For each experiment:
   conflicting templates. Each kind reports, per descriptor, the functions (and their
   instances) in which each descriptor key maps to one template without the
   descriptor being unique per instance. Per context field (a flattened path
-  such as `stack[0].returns[0].value.shape`), the functions it separates the
+  such as `stack[0].tier`), the functions it separates the
   same way, for fields that separate at least one. This is in-sample: it says
   whether a disambiguating factor exists, not whether it recurs.
 - `deltas`, over the recording runs: every pair of conflicting templates of a
@@ -214,10 +193,7 @@ For each experiment:
   a single replay.
   Every descriptor is keyed within a function key, so identity is implicit.
   The defaults: `identity`; `calling(k,pc)`, the k innermost callers' function
-  keys, with call-site pcs if `pc`; `annotated_calling(k,shapes)`, those
-  callers with call-site pcs, each annotated with the type (and, with
-  `shapes`, the shape) of the newest value a call it made returned to it;
-  `args(shapes)`; `url`; and `instance`, unique per instance. Policies:
+  keys, with call-site pcs if `pc`; and `instance`, unique per instance. Policies:
   `random` weights every template in T equally, so its counts are the
   expectation of a uniform choice; `last_successful` dispatches the template
   in T that served the newest installed truth recorded for the key, preferring
