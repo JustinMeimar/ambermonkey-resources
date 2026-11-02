@@ -197,20 +197,21 @@ For each experiment:
   inlined depth, the most common details (category, op, stub kind, field) and
   the most common CacheIR op-sequence changes. `location_collisions` counts
   sites sharing a location and should be zero.
-- `decisions`, by decision point, then judge, then policy, then descriptor.
-  The points are `entry`, `calls:k` for each k the grid lists in
-  `grid.calls` (powers of two; the default grid decides at 2, 4, ..., 128),
+- `decisions`, by decision point, then policy, then descriptor.
+  The points are `entry`, `calls:k` for each k listed in
+  `predictors.calls` (powers of two; the defaults decide at 2, 4, ..., 128),
   and `request`. At `calls:k` the profile is the instance's ICs as its own
   `ic` events before its k-th call's logged entry left them, and the
   decision is made at that entry; at `request` it is the request profile.
   Either way the instance is still described by its first entry. An
   instance that never reached a point, reached a call point only after its
   first Ion request, or reached `request` only after its own install, is
-  counted as `unreached`, and defers. The search grid comes
-  from `js/src/jit/ion_context_grid.py`, or from a `grid.py` beside
-  `analyze.py` if one exists; a grid module's `register(grid)` adds
-  descriptors, policies and judges by name, with parameter lists expanded
-  into one entry each, and every combination is scored in a single replay.
+  counted as `unreached`, and defers. A predictor is a descriptor and a
+  policy. They come from `js/src/jit/ion_context_predictors.py`, or from a
+  `predictors.py` beside `analyze.py` if one exists; its
+  `register(predictors)` adds descriptors and policies by name, with
+  parameter lists expanded into one entry each, and every pair is scored in
+  a single replay.
   Every descriptor is keyed within a function key, so identity is implicit.
   The defaults: `identity`; `calling(k,pc)`, the k innermost callers' function
   keys, with call-site pcs if `pc`; `annotated_calling(k,shapes)`, those
@@ -223,8 +224,8 @@ For each experiment:
   the longest unbroken run of serving the newest truths, and with no truth for
   the key rotates through T in recording order. A template is proven by
   serving a truth whichever template was dispatched, since an instance's
-  truth is known once it installs. Neither defers. `oracle` is a policy that
-  sees the truth, so it is scored once, under descriptor `*`. `specific(fields)`
+  truth is known once it installs. Neither defers. `oracle` sees the truth, so it
+  is scored once, under descriptor `*`. `specific(fields)`
   matches the instance's IC profile against the templates recorded for its
   key by Warp's partial order: per op site of a template's outermost script,
   an IC not yet entered admits anything, a stub Warp would transpile (the
@@ -237,14 +238,7 @@ For each experiment:
   profile. With `fields` a stub must also match in its fields (shapes,
   callees), without only in its code (types). `stable(n)` dispatches the
   newest truth recorded for the key only when the n newest truths are one
-  template, and defers otherwise. `inlined(caller,fallback)` re-roots the
-  subtree of every installed template that inlined the function, as the
-  callee's feedback seen at that call site, and dispatches the templates in
-  T that would serve the newest one (op sites only), preferring the most op
-  sites; with `caller`, only subtrees inlined by the instance's calling
-  function at its calling pc count; without such a subtree it defers, or
-  with `fallback` acts as `last_successful`. The default
-  judge is `strict`. A policy is a function of what was recorded for its key
+  template, and defers otherwise. A policy is a function of what was recorded for its key
   and T, or a class with memory that also observes each recorded outcome. A dispatch is a
   `true_dispatch` if the template serves the instance's truth, otherwise
   `false_dispatch_wrong`, or `false_dispatch_none` if the instance never
@@ -260,14 +254,13 @@ For each experiment:
   are left to whoever reads the matrix.
 
 `browse` reports the same three, with decisions replayed online. Both
-report `arrivals`, by judge, policy and descriptor: when each predictor's signal
-arrives. Per installed instance, its arrival is the earliest decision point
-from which every point it reached dispatched a template serving its truth
-(ties count as the fraction that serves); `never` if no such point.
-`arrived` masses are split by the hook of the instance's first entry
-(`enter`, the interpreter; `baseline`, a script Baseline-compiled before its
-first run, which JIT hints imply). `lead_sum` is, per arrival point, the
-sum over arriving mass of the instance's warm-up count at its own Ion
-request minus its count at that point; divide by the mass for the mean
-lead. An arrival at `request` leads by zero. `covered` counts installed
+report `earliest_correct`, by policy and descriptor: per installed
+instance, the earliest decision point from which every point it reached
+dispatched a template serving its truth (ties count as the fraction that
+serves); `never` if no such point. Masses are split into `hinted`, a script
+Baseline-compiled before its first run (its first entry's hook is
+`baseline`), which JIT hints cause, and `unhinted`. `warm_up_saved_sum` is,
+per point, the sum over its mass of the instance's warm-up count at its own
+Ion request minus its count at that point; divide by the mass for the mean.
+The `request` point saves zero. `covered` counts installed
 instances that had a recorded template at some point they reached.
