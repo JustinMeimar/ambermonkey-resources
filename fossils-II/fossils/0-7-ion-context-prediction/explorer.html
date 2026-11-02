@@ -232,11 +232,11 @@ function renderRun() {
   ];
   const unc = c.uncovered || {};
   const ucol = { no_template: "--line-strong", other_context: "--faint", unknown_context: "--muted" };
-  const segs = [...parts.map(([k, l, col]) => [l, c[k] || 0, col]),
-    ...Object.entries(unc).map(([k, v]) => ["uncovered: " + k.replace(/_/g, " "), v, ucol[k] || "--faint"])];
-  const total = segs.reduce((s, x) => s + x[1], 0);
-  $("#run-body").innerHTML = `<div class="stack">${segs.map(([l, v, col]) => `<div style="flex-basis:${100 * v / (total || 1)}%;background:var(${col})" data-tip="${esc(l)}: ${fmt(v)}"></div>`).join("")}</div>
-    <div class="stack-labels">${segs.map(([l, v, col]) => `<span><span class="sw" style="background:var(${col})"></span>${esc(l)} <b class="mono">${fmt(v)}</b></span>`).join("")}<span class="muted">total <b class="mono">${fmt(total)}</b></span></div>`;
+  const bar = segs => { const total = segs.reduce((s, x) => s + x[1], 0);
+    return `<div class="stack">${segs.map(([l, v, col]) => `<div style="flex-basis:${100 * v / (total || 1)}%;background:var(${col})" data-tip="${esc(l)}: ${fmt(v)}"></div>`).join("")}</div>
+    <div class="stack-labels">${segs.map(([l, v, col]) => `<span><span class="sw" style="background:var(${col})"></span>${esc(l)} <b class="mono">${fmt(v)}</b></span>`).join("")}<span class="muted">total <b class="mono">${fmt(total)}</b></span></div>`; };
+  $("#run-body").innerHTML = `<h3 class="small" style="margin:0 0 6px">Instances with a template to choose from</h3>${bar(parts.map(([k, l, col]) => [l, c[k] || 0, col]))}
+    <h3 class="small" style="margin:14px 0 6px">Instances without one</h3>${bar(Object.entries(unc).map(([k, v]) => [k.replace(/_/g, " "), v, ucol[k] || "--faint"]))}`;
 }
 
 const METRICS = [...OUTCOMES.map(o => [o[0], o[2], o[3]]), ["unseen_keys", "key never recorded", "--accent"], ["ties", "ties", "--o-tie"]];
@@ -364,7 +364,7 @@ function renderFunctions() {
     <div class="legend">${codes.map(k => `<span><span class="sw" style="background:${colorOf(k)}"></span>${esc(nameOf(k))}</span>`).join("")}</div>
     <div class="scroll"><table class="ftable"><thead><tr><th>function</th><th>templates</th><th>differ by</th><th class="num">instances</th><th>selected predictor</th></tr></thead><tbody>
     ${shown.map(r => `<tr data-fidx="${r.idx}" class="${state.fopen === r.idx ? "sel" : ""}"><td class="lbl" title="${esc(r.f.label)}">${esc(r.f.label || r.f.function)}</td>
-      <td>${r.f.templates.map((t, i) => `<span class="tchip" style="background:${tcolor(i)};opacity:${t.recorded ? 1 : 0.45}" data-tip="T${i}${t.recorded ? "" : " (inference run only)"}">T${i}</span>`).join(" ")}</td>
+      <td style="white-space:nowrap">${r.f.templates.slice(0, 6).map((t, i) => `<span class="tchip" style="background:${tcolor(i)};opacity:${t.recorded ? 1 : 0.45}" data-tip="T${i}${t.recorded ? "" : " (inference run only)"}">T${i}</span>`).join(" ")}${r.f.templates.length > 6 ? ` <span class="small muted">+${r.f.templates.length - 6}</span>` : ""}</td>
       <td class="small">${esc(r.f.kind)}</td><td class="num">${fmt(r.n)}</td>
       <td><div class="minibar">${codes.filter(k => r.counts[k]).map(k => `<div style="flex-basis:${100 * r.counts[k] / r.n}%;background:${colorOf(k)}" data-tip="${esc(nameOf(k))}: ${r.counts[k]}"></div>`).join("")}</div></td></tr>`).join("")}
     </tbody></table></div>
@@ -472,7 +472,7 @@ function renderTemplates() {
 }
 
 function kvTable(obj) {
-  return `<table class="small"><tbody>${Object.entries(obj || {}).map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td class="num">${typeof v === "object" ? `<span class="mono small">${esc(JSON.stringify(v))}</span>` : fmt(v)}</td></tr>`).join("")}</tbody></table>`;
+  return `<div class="scroll"><table class="small"><tbody>${Object.entries(obj || {}).map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td class="num">${typeof v === "object" ? `<span class="mono small" style="word-break:break-all;text-align:left;display:block">${esc(JSON.stringify(v))}</span>` : fmt(v)}</td></tr>`).join("")}</tbody></table></div>`;
 }
 function renderAccounting() {
   const ch = exp().checks;
