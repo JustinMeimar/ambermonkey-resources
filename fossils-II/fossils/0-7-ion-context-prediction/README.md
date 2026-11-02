@@ -170,19 +170,22 @@ For each experiment:
   `analyze.py` if one exists; a grid module's `register(grid)` adds
   descriptors, policies and judges by name, with parameter lists expanded
   into one entry each, and every combination is scored in a single replay.
-  The default descriptors are projections of the context (`identity`,
-  `args`, `url`, `caller`, `caller_args`, `returns(k,n,shapes,pc)`,
-  `concat(...)`, and `instance`, unique per instance). `oracle` is a policy
-  that sees the truth, so it is scored once, under descriptor `*`. The
-  default judge is `strict`. Recording maps
-  `(function key, descriptor key)` to the outcomes it saw, a template or none.
-  At inference the policy chooses: `mode` dispatches the most common recorded
-  outcome, or defers when that is none; `serve` dispatches the template in T
-  that serves the most recorded outcomes, deferring unless that beats the
-  never-installed count; `unanimous` dispatches only a template in T that
-  serves every recorded outcome, none of them never installed, and
-  `unanimous2` also needs two or more. Every policy defers when the key was
-  never recorded. A dispatch is a
+  Every descriptor is keyed within a function key, so identity is implicit.
+  The defaults: `identity`; `calling(k,pc)`, the k innermost callers' function
+  keys, with call-site pcs if `pc`; `annotated_calling(k,shapes)`, those
+  callers with call-site pcs, each annotated with the type (and, with
+  `shapes`, the shape) of the newest value a call it made returned to it;
+  `args(shapes)`; `url`; and `instance`, unique per instance. Policies:
+  `random` weights every template in T equally, so its counts are the
+  expectation of a uniform choice; `last_successful` dispatches the template
+  in T that served the newest installed truth recorded for the key, preferring
+  the longest unbroken run of serving the newest truths, and with no truth for
+  the key rotates through T in recording order. A template is proven by
+  serving a truth whichever template was dispatched, since an instance's
+  truth is known once it installs. Neither defers. `oracle` is a policy that
+  sees the truth, so it is scored once, under descriptor `*`. The default
+  judge is `strict`. A policy is a function of what was recorded for its key
+  and T, or a class with memory that also observes each recorded outcome. A dispatch is a
   `true_dispatch` if the template serves the instance's truth, otherwise
   `false_dispatch_wrong`, or `false_dispatch_none` if the instance never
   installs. A deferral is a `false_deferral` if some recorded template would
