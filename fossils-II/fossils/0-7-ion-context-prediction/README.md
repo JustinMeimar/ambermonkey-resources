@@ -180,8 +180,8 @@ For each experiment:
   Groups split instances into `hinted`, a script Baseline-compiled before
   its first run (its first entry's hook is `baseline`), which JIT hints
   cause, and `unhinted`. The points are `entry`, `calls:k` for each k listed
-  in `predictors.calls` (powers of two; the defaults decide at 2, 4, ...,
-  128), and `request`. At `calls:k` the profile is the instance's ICs as its
+  in `predictors.calls` (powers of two; the defaults decide at 1, 8 and
+  64), and `request`. At `calls:k` the profile is the instance's ICs as its
   own `ic` events before its k-th call's logged entry left them, and the
   decision is made at that entry; at `request` it is the request profile.
   Either way the instance is still described by its first entry. An
@@ -241,16 +241,16 @@ Policies:
 
 - `random` weights every template in T equally, so its counts are the
   expectation of a uniform choice.
-- `last_successful(chain)` dispatches the template in T that served the
+- `last_successful` dispatches the template in T that served the
   newest installed truth recorded for the key, preferring the longest
   unbroken run of serving the newest truths. A template is proven by serving
   a truth whichever template was dispatched, since an instance's truth is
-  known once it installs. With `chain`, a key with no proven template falls
-  back to its longest prefix with one, down to the function alone. With none,
+  known once it installs. A key with no proven template falls back to its
+  longest prefix with one, down to the function alone. With none,
   it rotates through T in recording order. It never defers.
 - `stable(n)` dispatches the newest truth recorded for the key only when
   the n newest truths are one template, and defers otherwise.
-- `specific(fields)` matches the instance's IC profile against the
+- `specific` matches the instance's IC profile against the
   templates recorded for its key by Warp's partial order: per op site of a
   template's outermost script, an IC not yet entered admits anything, a stub
   Warp would transpile (the newest, with no older stub entered since and no
@@ -259,8 +259,8 @@ Policies:
   yet entered. Sites a template lacks admit anything, and inlined scripts
   are not covered. It dispatches the admitted template transpiling the most
   outermost stubs, then the one with the most sites, and defers when none is
-  admitted or there is no profile. With `fields` a stub must also match in
-  its fields (shapes, callees), without only in its code (types).
+  admitted or there is no profile. A stub matches by its code (types), not
+  its fields (shapes, callees).
 - `oracle` sees the truth and dispatches a template in T that serves it if
   one exists, which bounds every predictor; it is scored once, under
   descriptor `*`.
@@ -269,6 +269,6 @@ A policy is a function of what was recorded for its key and T, or a class
 with memory that also observes each recorded outcome.
 
 On Speedometer 3 (record launches 1 and 2, infer 3, first call),
-`last_successful(chain=1)` with `context(hint=1,tiers=8,callers=2)` comes
+`last_successful` with `context(hint=1,tiers=8,callers=2)` comes
 closest to the oracle: the hint bit carries the unhinted instances, the
 callers' tiers the hinted ones, and callers' function keys add little.
