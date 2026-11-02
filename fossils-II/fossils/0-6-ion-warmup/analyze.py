@@ -78,8 +78,6 @@ def predicted(functions, ranked):
 def main():
     observation = json.load(sys.stdin)
     report = json.loads(observation['stdout'][-1])
-    if report['schema'] != 9:
-        raise ValueError('Expected a schema 9 capture')
     directory = Path(report['directory'])
     evaluation, invalid = guest(directory, 'evaluation')
     training, _ = guest(directory, 'training')

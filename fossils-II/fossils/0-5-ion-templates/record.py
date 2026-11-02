@@ -13,7 +13,6 @@ import navbench_routes
 BRANCH = 'justin/ion-recurrence/backend-savings'
 ANALYZERS = [capture.ROOT / 'js/src/jit' / name
              for name in ('ion_recurrence.py', 'ion_recurrence_replay.py')]
-SCHEMA = 9
 LOG = 'ionRecurrence:3'
 
 
@@ -30,15 +29,16 @@ def main():
     if args.dry_run:
         print(json.dumps({'workload': plan, 'commands': commands}, indent=2))
         return
-    if not capture.contains(capture.LIBXUL, b'IONREC {"schema":%d,"event":"template"' % SCHEMA):
+    schema = capture.load(ANALYZERS[0]).SCHEMA
+    if not capture.contains(capture.LIBXUL, b'IONREC {"schema":%d,"event":"template"' % schema):
         sys.exit(f'Rebuild the release browser from {BRANCH} '
-                 f'(schema {SCHEMA} Ion recurrence logging).')
+                 f'(schema {schema} Ion recurrence logging).')
     if not ANALYZERS[-1].exists():
         sys.exit(f'{ANALYZERS[-1]} is missing; check out {BRANCH}.')
     replay = capture.load(ANALYZERS[-1])
     directory.mkdir(parents=True)
     metadata = {
-        'variant': args.variant, 'directory': str(directory), 'schema': SCHEMA,
+        'variant': args.variant, 'directory': str(directory),
         'workload': plan, 'commands': commands,
         **capture.provenance(directory, capture.LIBXUL, ANALYZERS, __file__),
         'started_ns': time.time_ns(),

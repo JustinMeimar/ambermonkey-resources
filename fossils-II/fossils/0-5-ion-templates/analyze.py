@@ -65,8 +65,6 @@ def self_hosted_metrics(evaluation, training):
 def main():
     observation = json.load(sys.stdin)
     report = json.loads(observation['stdout'][-1])
-    if report['schema'] != 9:
-        raise ValueError('Expected a schema 9 capture')
     directory = Path(report['directory'])
     phases = {}
     for phase in ('training', 'evaluation'):

@@ -13,7 +13,6 @@ import navbench_routes
 BRANCH = 'justin/ion-recurrence/warmup-savings'
 ANALYZERS = [capture.ROOT / 'js/src/jit' / name
              for name in ('ion_recurrence.py', 'ion_recurrence_warmup.py')]
-SCHEMA = 9
 LOG = 'ionRecurrence:3'
 # Template contexts include profiler instrumentation, so both phases are profiled alike.
 PROFILER = {
@@ -57,9 +56,10 @@ def main():
     if args.dry_run:
         print(json.dumps({'workload': plan, 'commands': commands}, indent=2))
         return
-    if not capture.contains(capture.LIBXUL, b'IONREC {"schema":%d,"event":"template"' % SCHEMA):
+    schema = capture.load(ANALYZERS[0]).SCHEMA
+    if not capture.contains(capture.LIBXUL, b'IONREC {"schema":%d,"event":"template"' % schema):
         sys.exit(f'Rebuild the release browser from {BRANCH} '
-                 f'(schema {SCHEMA} Ion recurrence logging).')
+                 f'(schema {schema} Ion recurrence logging).')
     if not capture.contains(capture.LIBXUL, b'last_ic_stub_us'):
         sys.exit(f'libxul.so lacks last IC stub fields; rebuild from {BRANCH}.')
     if not ANALYZERS[-1].exists():
@@ -67,7 +67,7 @@ def main():
     replay, warmup = (capture.load(path) for path in ANALYZERS)
     directory.mkdir(parents=True)
     metadata = {
-        'variant': args.variant, 'directory': str(directory), 'schema': SCHEMA,
+        'variant': args.variant, 'directory': str(directory),
         'workload': plan, 'commands': commands, 'profiler': PROFILER, 'prefs': PREFS,
         **capture.provenance(directory, capture.LIBXUL, ANALYZERS, __file__),
         'started_ns': time.time_ns(),
