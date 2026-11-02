@@ -10,7 +10,7 @@ Design notes: `~/spidermonkey/notes/10_30_2026_context_prediction_design.md`
 and `11_01_2026_predictive_context_design.md`.
 
 Captures use the release shell from `justin/ion-recurrence/predictive-signal`,
-which logs `IONCTX` entries and profiles (schema 6) beside `IONREC` compilations (schema
+which logs `IONCTX` entries, IC changes and request profiles (schema 7) beside `IONREC` compilations (schema
 11). Each observation runs three independent launches of the same workload with
 different seeds. Two experiments are scored: `record 1, infer 2` records
 templates in run 1 and infers them in run 2; `record 1 and 2, infer 3` records
@@ -90,10 +90,15 @@ interpreter with a warm-up count of zero or a power of two, before its frame is
 pushed (`hook: enter`), so a function gets up to five before the baseline
 interpreter takes over. A script that already has a JitScript when it first
 runs, such as one compiled eagerly because its source ran in another realm,
-skips that path; Baseline code generated while the log is enabled logs its
-first run instead, from the frame it pushed (`hook: baseline`), once per script
-between major GCs. Each records `warm_up_count`, `warm_up_resets`, the script's
-`source`, `start` and `end`, and:
+skips that path. Baseline code generated while the log is enabled counts the
+calls that enter it at its prologue in the script's JitScript (`calls`), and
+logs the context of each call whose count is a power of two, from the frame
+it pushed (`hook: baseline`). A call into a script compiled before it first
+ran is thus its first call; a script that reached Baseline from the
+interpreter first ran some calls there, which `calls` does not count. Calls
+Ion runs are not counted. Each records `warm_up_count`, `warm_up_resets`,
+`calls` (zero without a JitScript), the script's `source`, `start` and
+`end`, and:
 
 - `url`: a hash of the entered script's URL without its query or fragment.
 
@@ -122,14 +127,29 @@ between major GCs. Each records `warm_up_count`, `warm_up_resets`, the script's
   `null` means the ring held no bound. Baseline code records returns only if
   it was generated while the log was enabled.
 
-A `profile` event (`hook`: the point) logs the script's Baseline ICs at two
-decision points: `inlining`, when its warm-up count reaches the trial inlining
-threshold, and `request`, when Ion is requested, before Warp reads the ICs.
-Per IC that attached a stub or entered its fallback: `pc`, the fallback's
-entered count, whether it ever failed to attach, and its stubs, newest first,
-each the hash of its code (equal to a transpiled copy's `stub` part), a hash
-of its field parts, and its entered count. Profiles are skipped (`skipped:
-gc`) while an incremental GC is in progress, since stubs hold weak pointers.
+An IC is described by its `pc`, `mode` (0 specialized, 1 megamorphic, 2
+generic), the fallback's entered count, whether it failed to attach since its
+last transition, and its stubs, newest first, each the hash of its code
+(equal to a transpiled copy's `stub` part), a hash of its field parts, and
+its entered count. The engine logs only changes, never chosen moments:
+
+- An `ic` event (`hook`: the change) describes one IC after it changed:
+  `attach` (a stub attached, or a case added to a folded stub), `fold`
+  (stubs folded into one), `inline` (a call stub replaced to trial-inline
+  its callee), `transition` (to a megamorphic or generic mode, which drops
+  its stubs) or `failure` (the first failure to attach since the last
+  transition). Its header's `calls` and `warm_up_count` place it. Changes to
+  a trial-inlined copy of the script's ICs, specialized to one call site,
+  add `inlined`: the ICScript's depth and the root script's identity,
+  warm-up count and calls. Entered counts change without events, so a
+  stub's count is as of the IC's latest event. Stubs purged by GC log
+  nothing.
+- A `profile` event (`hook: request`) describes every IC that attached a
+  stub or entered its fallback when Ion is requested, before Warp reads the
+  ICs.
+
+Both are skipped (`skipped: gc`) while an incremental GC is in progress,
+since stubs hold weak pointers.
 
 A value is its type tag; an object adds its class, structural shape hash and,
 for a scripted function, its function key. Only an instance's earliest entry
@@ -177,11 +197,16 @@ For each experiment:
   inlined depth, the most common details (category, op, stub kind, field) and
   the most common CacheIR op-sequence changes. `location_collisions` counts
   sites sharing a location and should be zero.
-- `decisions`, by decision point (`entry`, `inlining`, `request`), then judge,
-  then policy, then descriptor. At a profile point an instance is decided when
-  its earliest profile there was logged, still described by its first entry;
-  an instance with no profile there, or only one after its own install, never
-  reached the point, is counted as `unreached`, and defers. The search grid comes
+- `decisions`, by decision point, then judge, then policy, then descriptor.
+  The points are `entry`, `calls:k` for each k the grid lists in
+  `grid.calls` (powers of two; the default grid decides at 2, 4, ..., 128),
+  and `request`. At `calls:k` the profile is the instance's ICs as its own
+  `ic` events before its k-th call's logged entry left them, and the
+  decision is made at that entry; at `request` it is the request profile.
+  Either way the instance is still described by its first entry. An
+  instance that never reached a point, reached a call point only after its
+  first Ion request, or reached `request` only after its own install, is
+  counted as `unreached`, and defers. The search grid comes
   from `js/src/jit/ion_context_grid.py`, or from a `grid.py` beside
   `analyze.py` if one exists; a grid module's `register(grid)` adds
   descriptors, policies and judges by name, with parameter lists expanded
@@ -234,8 +259,8 @@ For each experiment:
   `true_dispatch` means a decision saw its own outcome. Costs of each outcome
   are left to whoever reads the matrix.
 
-`browse` reports the same three, with decisions replayed online, plus
-`arrivals`, by judge, policy and descriptor: when each predictor's signal
+`browse` reports the same three, with decisions replayed online. Both
+report `arrivals`, by judge, policy and descriptor: when each predictor's signal
 arrives. Per installed instance, its arrival is the earliest decision point
 from which every point it reached dispatched a template serving its truth
 (ties count as the fraction that serves); `never` if no such point.
