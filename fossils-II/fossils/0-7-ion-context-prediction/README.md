@@ -32,11 +32,11 @@ main thread with low warm-up thresholds.
 
 - `call-context`: each realm reaches `sum` through either an int-array or a
   double-array caller, and `area` through either an object-literal or a
-  `Point` caller. The caller decides the template, so caller descriptors
-  should predict it and identity should not.
+  `Point` caller. The caller decides the template, so descriptors with
+  callers should predict it and the function alone should not.
 - `identity`: one caller per kernel picks the argument types at random, so
-  context adds no signal over the function itself. Caller descriptors should
-  do no better than the `identity` descriptor, since nothing the entry
+  context adds no signal over the function itself. Descriptors with callers
+  should do no better than the function alone, since nothing the entry
   context logs separates either kernel's templates.
 
 These are controls for the pipeline, not results.
@@ -176,67 +176,99 @@ For each experiment:
   inlined depth, the most common details (category, op, stub kind, field) and
   the most common CacheIR op-sequence changes. `location_collisions` counts
   sites sharing a location and should be zero.
-- `decisions`, by decision point, then policy, then descriptor.
-  The points are `entry`, `calls:k` for each k listed in
-  `predictors.calls` (powers of two; the defaults decide at 2, 4, ..., 128),
-  and `request`. At `calls:k` the profile is the instance's ICs as its own
-  `ic` events before its k-th call's logged entry left them, and the
+- `decisions`: one row per decision point, policy, descriptor and group.
+  Groups split instances into `hinted`, a script Baseline-compiled before
+  its first run (its first entry's hook is `baseline`), which JIT hints
+  cause, and `unhinted`. The points are `entry`, `calls:k` for each k listed
+  in `predictors.calls` (powers of two; the defaults decide at 2, 4, ...,
+  128), and `request`. At `calls:k` the profile is the instance's ICs as its
+  own `ic` events before its k-th call's logged entry left them, and the
   decision is made at that entry; at `request` it is the request profile.
   Either way the instance is still described by its first entry. An
   instance that never reached a point, reached a call point only after its
   first Ion request, or reached `request` only after its own install, is
-  counted as `unreached`, and defers. A predictor is a descriptor and a
-  policy. They come from `js/src/jit/ion_context_predictors.py`, or from a
-  `predictors.py` beside `analyze.py` if one exists; its
-  `register(predictors)` adds descriptors and policies by name, with
-  parameter lists expanded into one entry each, and every pair is scored in
-  a single replay.
-  Every descriptor is keyed within a function key, so identity is implicit.
-  The defaults: `identity`; `calling(k,pc)`, the k innermost callers' function
-  keys, with call-site pcs if `pc`; and `instance`, unique per instance. Policies:
-  `random` weights every template in T equally, so its counts are the
-  expectation of a uniform choice; `last_successful` dispatches the template
-  in T that served the newest installed truth recorded for the key, preferring
-  the longest unbroken run of serving the newest truths, and with no truth for
-  the key rotates through T in recording order. A template is proven by
-  serving a truth whichever template was dispatched, since an instance's
-  truth is known once it installs. Neither defers. `oracle` sees the truth, so it
-  is scored once, under descriptor `*`. `specific(fields)`
-  matches the instance's IC profile against the templates recorded for its
-  key by Warp's partial order: per op site of a template's outermost script,
-  an IC not yet entered admits anything, a stub Warp would transpile (the
-  newest, with no older stub entered since and no attach failure) admits only
-  the template's stub, an IC Warp would leave generic admits no specialized
-  site, and a bailout admits only an IC not yet entered. Sites a template
-  lacks admit anything, and inlined scripts are not covered. It dispatches
-  the admitted template transpiling the most outermost stubs, then the one
-  with the most sites, and defers when none is admitted or there is no
-  profile. With `fields` a stub must also match in its fields (shapes,
-  callees), without only in its code (types). `stable(n)` dispatches the
-  newest truth recorded for the key only when the n newest truths are one
-  template, and defers otherwise. A policy is a function of what was recorded for its key
-  and T, or a class with memory that also observes each recorded outcome. A dispatch is a
-  `true_dispatch` if the template serves the instance's truth, otherwise
-  `false_dispatch_wrong`, or `false_dispatch_none` if the instance never
-  installs. A deferral is a `false_deferral` if some recorded template would
-  have served, otherwise a `true_deferral`. Counts are keyed by the number of
-  templates recorded for the function; `uncovered` counts instances with none.
-  Ties among equally common outcomes weight each choice equally, so counts can
-  be fractional; `ties` counts such decisions, `unseen_keys` the decisions
-  whose key was never recorded, and `decided` the instances scored. `oracle`
-  dispatches any recorded template that serves the truth, which bounds every
-  descriptor. `instance` can never dispatch correctly online; a nonzero
-  `true_dispatch` means a decision saw its own outcome. Costs of each outcome
-  are left to whoever reads the matrix.
+  counted as `unreached`, and defers.
 
-`browse` reports the same three, with decisions replayed online. Both
-report `earliest_correct`, by policy and descriptor: per installed
-instance, the earliest decision point from which every point it reached
-dispatched a template serving its truth (ties count as the fraction that
-serves); `never` if no such point. Masses are split into `hinted`, a script
-Baseline-compiled before its first run (its first entry's hook is
-`baseline`), which JIT hints cause, and `unhinted`. `warm_up_saved_sum` is,
-per point, the sum over its mass of the instance's warm-up count at its own
-Ion request minus its count at that point; divide by the mass for the mean.
-The `request` point saves zero. `covered` counts installed
-instances that had a recorded template at some point they reached.
+  T is the templates recorded for the instance's function in its
+  compilation context: its own install's, or for an instance that never
+  installed, the one context its process (else the run) compiled under.
+  A template in another context cannot be dispatched, so an empty T is no
+  decision: `uncovered` counts those instances by why, `no_template` for
+  the function, none in its context (`other_context`), or a context that is
+  not one (`unknown_context`).
+
+  Each row counts, for installed instances: `true_dispatch` (the template
+  serves the truth), `false_dispatch` (it does not), `false_deferral` (some
+  template in T would have served) and `true_deferral` (none would). For
+  instances that never installed: `never_installed_dispatch` and
+  `never_installed_deferral`. A dispatch to an instance that never got hot
+  is not counted as false; `never_installed_dispatch_warm_up` gives, by
+  power of two, the highest warm-up count each such instance reached, which
+  bounds how long its template would have run. Ties weight each choice
+  equally, so counts can be fractional; `ties` counts such decisions and
+  `unseen_keys` the decisions whose key was never recorded. Costs of each
+  outcome are left to whoever reads the table.
+
+- `earliest_correct`: one row per policy, descriptor and group. Per
+  installed instance, the earliest decision point from which every point it
+  reached dispatched a template serving its truth (ties count as the
+  fraction that serves); `never` if no such point. `warm_up_saved_sum` is,
+  per point, the sum over its mass of the instance's warm-up count at its own
+  Ion request minus its count at that point; divide by the mass for the
+  mean. The `request` point saves zero. `covered` counts installed instances
+  that had a template in T at some point they reached.
+
+`browse` reports the same, with decisions replayed online.
+
+## Predictors
+
+A predictor is a descriptor and a policy. They come from
+`js/src/jit/ion_context_predictors.py`, or from a `predictors.py` beside
+`analyze.py` if one exists; its `register(predictors)` adds descriptors and
+policies by name, with parameter lists expanded into one entry each, and
+every pair is scored in a single replay.
+
+Every descriptor is keyed within a function key. The defaults:
+
+- `context(hint,tiers,callers)`: the hint bit if `hint`, then the tiers of
+  the `tiers` nearest callers, then the function keys of the `callers`
+  nearest, most general first. With every choice zero it is the function
+  alone.
+- `instance`, unique per instance, which can never dispatch correctly
+  online; a nonzero `true_dispatch` means a decision saw its own outcome.
+
+Policies:
+
+- `random` weights every template in T equally, so its counts are the
+  expectation of a uniform choice.
+- `last_successful(chain)` dispatches the template in T that served the
+  newest installed truth recorded for the key, preferring the longest
+  unbroken run of serving the newest truths. A template is proven by serving
+  a truth whichever template was dispatched, since an instance's truth is
+  known once it installs. With `chain`, a key with no proven template falls
+  back to its longest prefix with one, down to the function alone. With none,
+  it rotates through T in recording order. It never defers.
+- `stable(n)` dispatches the newest truth recorded for the key only when
+  the n newest truths are one template, and defers otherwise.
+- `specific(fields)` matches the instance's IC profile against the
+  templates recorded for its key by Warp's partial order: per op site of a
+  template's outermost script, an IC not yet entered admits anything, a stub
+  Warp would transpile (the newest, with no older stub entered since and no
+  attach failure) admits only the template's stub, an IC Warp would leave
+  generic admits no specialized site, and a bailout admits only an IC not
+  yet entered. Sites a template lacks admit anything, and inlined scripts
+  are not covered. It dispatches the admitted template transpiling the most
+  outermost stubs, then the one with the most sites, and defers when none is
+  admitted or there is no profile. With `fields` a stub must also match in
+  its fields (shapes, callees), without only in its code (types).
+- `oracle` sees the truth and dispatches a template in T that serves it if
+  one exists, which bounds every predictor; it is scored once, under
+  descriptor `*`.
+
+A policy is a function of what was recorded for its key and T, or a class
+with memory that also observes each recorded outcome.
+
+On Speedometer 3 (record launches 1 and 2, infer 3, first call),
+`last_successful(chain=1)` with `context(hint=1,tiers=8,callers=2)` comes
+closest to the oracle: the hint bit carries the unhinted instances, the
+callers' tiers the hinted ones, and callers' function keys add little.
