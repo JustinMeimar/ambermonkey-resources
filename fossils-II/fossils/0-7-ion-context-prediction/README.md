@@ -228,14 +228,10 @@ A predictor is a descriptor and a policy. They come from
 policies by name, with parameter lists expanded into one entry each, and
 every pair is scored in a single replay.
 
-Every descriptor is keyed within a function key. The defaults:
-
-- `context(hint,tiers,callers)`: the hint bit if `hint`, then the tiers of
-  the `tiers` nearest callers, then the function keys of the `callers`
-  nearest, most general first. With every choice zero it is the function
-  alone.
-- `instance`, unique per instance, which can never dispatch correctly
-  online; a nonzero `true_dispatch` means a decision saw its own outcome.
+Every descriptor is keyed within a function key. The default is
+`context(hint,tiers,callers)`: the hint bit if `hint`, then the tiers of the
+`tiers` nearest callers, then the function keys of the `callers` nearest,
+most general first. With every choice zero it is the function alone.
 
 Policies:
 
