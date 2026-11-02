@@ -1,5 +1,5 @@
 name = "0-7-ion-context-prediction"
-description = "Whether call context at a function copy's first call predicts the Ion template it installs."
+description = "Whether call context at a function's first call predicts the Ion template it installs."
 default_iterations = 1
 allow_failure = false
 
