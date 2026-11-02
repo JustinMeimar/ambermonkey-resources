@@ -24,6 +24,14 @@ fossil analyze 0-7-ion-context-prediction:call-context --project ambermonkey-oop
 python3 fossils/0-7-ion-context-prediction/record.py call-context --dry-run
 ```
 
+`survey.py [VARIANT...]` captures and analyzes browser variants one at a
+time, every nav-bench route by default: after each capture it analyzes the
+new record, keeps the output as `analysis.json` beside it, prints each
+policy's outcome range over descriptors at the first entry, and rewrites the
+explorer (`emit_explorer.py`, the page `explorer.html`) under the project's
+artifact directory from the newest analysis of every variant. `--no-bury`
+analyzes each variant's newest record instead of capturing.
+
 ## Variants
 
 `workloads/context.js` evaluates the same small library in 200 fresh realms
@@ -152,18 +160,19 @@ For each experiment:
   folded stubs or the ICs changed between the profile and the snapshot).
 - `separation`, over the recording runs: installed instances of functions
   with two or more templates, split by how their templates differ.
-  `coverage`: every pair is ordered by feedback inclusion, so only how much
-  feedback was gathered before compiling differs. `conflicting`: some pair
-  has the same context but neither feedback contains the other. `context`:
-  some pair differs in context. First-call context can only select among
-  conflicting templates. Each kind reports, per descriptor, the functions (and their
+  `nested_feedback`: every pair is ordered by feedback inclusion, so only
+  how much feedback was gathered before compiling differs.
+  `divergent_feedback`: some pair has the same context but neither feedback
+  contains the other. `different_context`: some pair differs in compilation
+  context. First-call context can only select among templates whose
+  feedback diverges. Each kind reports, per descriptor, the functions (and their
   instances) in which each descriptor key maps to one template without the
   descriptor being unique per instance. Per context field (a flattened path
   such as `stack[0].tier`), the functions it separates the
   same way, for fields that separate at least one. This is in-sample: it says
   whether a disambiguating factor exists, not whether it recurs.
-- `deltas`, over the recording runs: every pair of conflicting templates of a
-  function, compared site by site with sites aligned by location. Each
+- `deltas`, over the recording runs: every pair of a function's templates
+  whose feedback diverges, compared site by site with sites aligned by location. Each
   difference is one category: `absent` (a site only one template has),
   `inlined_one_side` (a call only one template inlined, counted once however
   many sites it holds), `inlined_other_script`, `kind` (the op snapshot kind
