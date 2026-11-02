@@ -2,47 +2,78 @@
 
 = Draft
 
-Some thoughts in ~/.jot/research/
+Dynamic languages push JIT compilation architectures to allocate compilation
+resources judiciously. Instrumentation informs the boundaries around which
+optimized compilation is expected to ammortize its cost. Common metrics
+include a function becoming sufficiently hot, or a type profile
+regularizing. Determining whether a function should be compiled, and
+under what optimization level, innevitably requires warmup.
 
-- Compilers use heurisitics -- simple functions which approximate an optimal
-  decision, such as inlining or tiering in a JIT. Heuristics are typically
-  chosen by experts to take specific values. Profiling can discover cases
-  where heuristics diverge significantly from the optimal decision. For instance,
-  SpiderMonkey introduced JitHints to indicate certain functions observed
-  during profiling as executing frequently to be annotated such that the
-  optimized compilation warmup threshold would be elided.
+The consequences of this conservative JIT architecture are apparent for
+short-lived, server-side workloads, such as Function-as-a-Service, where
+workloads typically run for a hundred seconds or less [CITE]. Additionally,
+since runtimes are often isolated for security, both in the cloud and on
+clients browsers, the limited assumptions which can be made ex-nihilo in a
+exasberate warmup.
 
-  The premise of this work is to synthesis and apply hints at run-time,
-  across runtime boundaries, covering the cases which profiling, which is
-  inherintly limited to only approximate common workloads, can not cover.
-  Specifically, we learn online the functions which are hot and synthesize
-  compilation hints to guide their eager compilation through the JIT tiering
-  process.
+Browser workloads suggest there exists large proportions of predictable
+re-compilations performed redundantly across isolated runtimes. Moreover,
+the preceeding warmup requried to signal the compilation also recurrs, 
+to the determent of startup.
 
-    - We use existing hints and create several new hints. Note that the
-      existing JitHints implementation already uses prior page information,
-      not simply profiling data. So this is not novel.
- 
-- Compilation patterns in browsers reveals strong temporal and structural
-  recurrence over isolated cross-runtime boundaries which JIT compilers
-  remain unaware of.
+It is for this reason that cross-runtime JIT code ruse has been a popular
+area of study. Java's static images [CITE] and other ahead-of-time
+techniques help expidite warmup, pushing programs executed in VMs closer
+towards the performance of their native-targeted counter-parts.
 
-- Effort spent optimizing single page JavaScript execution. Less effort
-  spent on the browser as a whole.
+A JavaScript engines use with a browser, however, faces a unique constraint.
+By executing arbitrary scripts at run-time, directed by a clients live
+browsing decisions, a JavaScript engine can not anticpate and fix an AOT
+workload which generalizes broadly. Prior work has shown that carefully
+designed Inline Cache stubs form a limited, and therefore AOT ammenible, set
+of JIT compiled code. But for JIT tiers more directly translated from guest
+code, cross-origin recurrence diminishes.
 
-  - Standard web-benchmarks like Speedometer3 and Jestream3 are designed for
-    single page, which makes measuring the contribution against other
-    implementations less straightforward. Do we need to create our own
-    benchmarks?
 
-  - We can measure speedometer3 cold v.s speedometer 3 hot? That is somewhat
-    contrived, but it does isolate the contribution of the cache + hints.
+While polymorphic in theory, functions are often
+monomorphic in practice. Moreover
 
-- A global code cache on it's own is no-where near a novel contribution.
-  Niether is JIT hinting. We either need to travel down the prediction
-  pathway, or, or.. hmm
+- Improvements to JIT compilation techniques throughout its history have
+  exploited 80/20 rules.
+
+== Problem Formulation
+
+
 
 = Abstract
+
+// This is mostly nonsense, but has some structure at least.
+
+The utility of optimzied JIT code reuse is limited by the variability of
+type profiles across recurring functions. Eagerly associating a pre-copmiled
+version of a function, however, poses to expedite the costly warmup phase
+that JIT compiled dynamic language run-times face when created anew. The
+problem is predictive in nature, and involves associating a freshly
+encountered function with one of several specialized versions from
+cross-runtime cache. Using the cache effectively necessitates that (1)
+lookups occur quickly to realize the maximum degree of warmup elision; (2)
+lookups are not regretful, as occurs when the live type profile diverges
+from the templates, and an expesnive de-optimziation occurs; and (3) that
+lookups defer
+
+Previous techniques all fall short in some manner. Many techniques are not
+specualitve, and require accuring the type profile to be used as a key,
+missing the opportunity to expedite JIT warmup. Speculaitve techniques
+attempt to match partially accrued type profiles. But even partial profiles
+requires warmup, and can optimistically bind to an over-specialized version,
+leading to de-optimization.
+
+We find an elegent solution to the contextual-dispatch problem which avoids
+accuring type profiles alltogether. Inspired by hardware predictors which
+extract predictive signal from cheap-to-query architectural state, we
+observe homologous structures in a VM which effectively disambiguates
+selecting from mutliple compiled versions at run-time. Our methods reduce
+warmup by [KEY METRIC] for
 
 = Introduction
 
