@@ -10,7 +10,7 @@ Design notes: `~/spidermonkey/notes/10_30_2026_context_prediction_design.md`
 and `11_01_2026_predictive_context_design.md`.
 
 Captures use the release shell from `justin/ion-recurrence/predictive-signal`,
-which logs `IONCTX` entries and profiles (schema 7) beside `IONREC` compilations (schema
+which logs `IONCTX` entries and profiles (schema 6) beside `IONREC` compilations (schema
 11). Each observation runs three independent launches of the same workload with
 different seeds. Two experiments are scored: `record 1, infer 2` records
 templates in run 1 and infers them in run 2; `record 1 and 2, infer 3` records

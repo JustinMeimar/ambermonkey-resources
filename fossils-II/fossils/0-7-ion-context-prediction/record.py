@@ -34,7 +34,7 @@ def markers():
     recurrence, context = (capture.load(path).SCHEMA for path in ANALYZERS)
     return recurrence, context, (
         f'IONREC {{"schema":{recurrence},"event":"template"'.encode(),
-        f'{{"schema":{context},"event":"entry"'.encode())
+        f'{{"schema":{context},"event":"'.encode())
 
 
 def launches(variant):
