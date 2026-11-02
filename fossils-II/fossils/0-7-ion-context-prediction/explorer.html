@@ -132,7 +132,7 @@ svg text { fill: var(--muted); font-family: var(--font-data); font-size: 10px; }
     <div class="grid2">
       <div class="card"><h3>Outcomes at this point</h3><div id="conf"></div></div>
       <div class="card"><h3>Across decision points</h3><div id="across"></div></div>
-      <div class="card"><h3>Earliest correct point</h3><p class="small muted" style="margin:0 0 8px">Per installed instance, the earliest point from which every point it reached dispatched a template serving its truth.</p><div id="earliest"></div></div>
+      <div class="card"><h3>Earliest correct point</h3><p class="small muted" style="margin:0 0 8px">Per installed instance, the earliest point from which every point it reached dispatched a template serving the template it installed.</p><div id="earliest"></div></div>
       <div class="card"><h3>Never-installed dispatches by warm-up reached</h3><p class="small muted" style="margin:0 0 8px">Instances dispatched to that never installed, by the highest warm-up count they reached, as powers of two. This bounds how long the dispatched template would have run.</p><div id="warm"></div></div>
     </div>
   </section>
@@ -254,7 +254,7 @@ function renderGrid() {
     return `<td class="cell${key === state.sel ? " sel" : ""}" data-key="${esc(key)}" style="background:color-mix(in srgb, var(${col}) ${Math.round(a * 85)}%, transparent)" data-tip="${esc(key.replace("|", " × "))}\n${esc(m.replace(/_/g, " "))}: ${fmt(v)}">${fmt(v)}</td>`; };
   $("#heat").innerHTML = `<thead><tr><th>descriptor \\ policy</th>${pol.map(p => `<th class="colh">${esc(p)}</th>`).join("")}</tr></thead><tbody>
     ${rows.map(d => `<tr><th class="rowh">${esc(d)}</th>${pol.map(p => cellHtml(p + "|" + d, (all[p + "|" + d] || {})[m] || 0)).join("")}</tr>`).join("")}
-    <tr><th class="rowh">oracle</th>${cellHtml("oracle|*", oracle[m] || 0)}<td colspan="${pol.length - 1}" class="small muted">a recorded template serving the truth whenever one exists</td></tr></tbody>`;
+    <tr><th class="rowh">oracle</th>${cellHtml("oracle|*", oracle[m] || 0)}<td colspan="${pol.length - 1}" class="small muted">a recorded template serving the template each instance installed, whenever one exists</td></tr></tbody>`;
   $("#grid-note").textContent = `${des.length} descriptors × ${pol.length} policies, ${state.point}, ${state.group} instances`;
 }
 
@@ -343,7 +343,7 @@ function renderFunctions() {
   const rows = fd.F.functions.map((f, idx) => {
     const insts = f.instances.filter(inGroup), counts = {};
     for (const i of insts) { const s = instCodes(fd, i); const k = s ? s[c] : "u"; counts[k] = (counts[k] || 0) + 1; }
-    return { f, idx, n: insts.length, installed: insts.filter(i => i.truth >= 0 || i.warm_up_at_request >= 0).length, counts };
+    return { f, idx, n: insts.length, installed: insts.filter(i => i.installed_template >= 0 || i.warm_up_at_request >= 0).length, counts };
   });
   const q = state.fsearch.toLowerCase();
   let list = rows.filter(r => (!q || r.f.label.toLowerCase().includes(q) || r.f.function.includes(q)) && (!state.fkind || r.f.kind === state.fkind) && (!state.fonly || (r.counts[state.fonly] || 0) > 0));
@@ -413,11 +413,11 @@ function renderDetail(fd, f) {
       <div class="scroll">${grid}</div></div>
     <div><h3>Inference instances <span class="muted small">(${fmt(insts.length)}${insts.length > instRows.length ? ", first " + instRows.length + " shown" : ""})</span></h3>
       <p class="small muted" style="margin:0 0 6px">Each strip holds every predictor's outcome for the instance at its first entry, one pixel per predictor, grouped by descriptor; the marked pixel is the selected predictor.</p>
-      <div class="scroll"><table class="small"><thead><tr><th>hinted</th><th>caller tiers</th><th>nearest caller</th><th>truth</th><th class="num">warm-up reached</th><th class="num">at request</th><th>selected</th><th>all predictors</th></tr></thead><tbody>
+      <div class="scroll"><table class="small"><thead><tr><th>hinted</th><th>caller tiers</th><th>nearest caller</th><th>installed</th><th class="num">warm-up reached</th><th class="num">at request</th><th>selected</th><th>all predictors</th></tr></thead><tbody>
       ${instRows.map((inst, k) => { const s = instCodes(fd, inst); const code = s ? s[c] : null;
-        const truth = inst.truth >= 0 ? `<span class="tchip" style="background:${tcolor(inst.truth)}">T${inst.truth}</span>` : inst.warm_up_at_request >= 0 ? `<span class="small muted">installed, not a listed template</span>` : `<span class="small muted">never installed</span>`;
+        const installed = inst.installed_template >= 0 ? `<span class="tchip" style="background:${tcolor(inst.installed_template)}">T${inst.installed_template}</span>` : inst.warm_up_at_request >= 0 ? `<span class="small muted">installed, not a listed template</span>` : `<span class="small muted">never installed</span>`;
         const caller = inst.callers[0] ? (fd.F.caller_labels[inst.callers[0]] || inst.callers[0]) : "";
-        return `<tr><td>${inst.hinted ? "yes" : "no"}</td><td>${tiersHtml(inst.tiers)}</td><td class="lbl small" style="max-width:260px" title="${esc(caller)}">${esc(caller)}</td><td>${truth}</td>
+        return `<tr><td>${inst.hinted ? "yes" : "no"}</td><td>${tiersHtml(inst.tiers)}</td><td class="lbl small" style="max-width:260px" title="${esc(caller)}">${esc(caller)}</td><td>${installed}</td>
           <td class="num">${fmt(inst.warm_up_seen)}</td><td class="num">${inst.warm_up_at_request >= 0 ? fmt(inst.warm_up_at_request) : ""}</td>
           <td>${code ? `<span class="sw" style="background:var(${CODE[code][3]})"></span><span class="small">${esc(CODE[code][2])}</span>` : `<span class="small muted">${esc((inst.uncovered || "").replace(/_/g, " "))}</span>`}</td>
           <td>${s ? `<canvas class="strip" data-k="${k}" height="12"></canvas>` : ""}</td></tr>`; }).join("")}

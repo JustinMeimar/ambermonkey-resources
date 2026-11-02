@@ -4,8 +4,8 @@ Searches the context of a function's first call, before it has any feedback,
 for signal that selects among the Ion templates recorded for it. At that call
 a predictor either dispatches one of the recorded templates or defers. An
 instance is one script: its process, realm, ScriptSource id and extent in that
-source. It is named across runs by its source fingerprint; its truth is the
-template of its first installed root compilation, or none.
+source. It is named across runs by its source fingerprint; what it installed
+is the template of its first installed root compilation, or none.
 Design notes: `~/spidermonkey/notes/10_30_2026_context_prediction_design.md`
 and `11_01_2026_predictive_context_design.md`.
 
@@ -75,8 +75,8 @@ ops and field types, and a hash per part (the stub's code, each field, a
 script's bailout flags or OSR pc, and so on). References inside a site bind by a
 site-local ordinal and their structure, so the template does not depend on the
 realm or process it was compiled in. A recorded template is correct for an
-instance when it serves the instance's truth: equal function and context, and
-feedback that is a subset of the truth's.
+instance when it serves the template the instance installed: equal function
+and context, and feedback that is a subset of the installed template's.
 
 ## Records
 
@@ -206,7 +206,7 @@ For each experiment:
   not one (`unknown_context`).
 
   Each row counts, for installed instances: `true_dispatch` (the template
-  serves the truth), `false_dispatch` (it does not), `false_deferral` (some
+  serves the template the instance installed), `false_dispatch` (it does not), `false_deferral` (some
   template in T would have served) and `true_deferral` (none would). For
   instances that never installed: `never_installed_dispatch` and
   `never_installed_deferral`. A dispatch to an instance that never got hot
@@ -219,7 +219,7 @@ For each experiment:
 
 - `earliest_correct`: one row per policy, descriptor and group. Per
   installed instance, the earliest decision point from which every point it
-  reached dispatched a template serving its truth (ties count as the
+  reached dispatched a template serving what it installed (ties count as the
   fraction that serves); `never` if no such point. `warm_up_saved_sum` is,
   per point, the sum over its mass of the instance's warm-up count at its own
   Ion request minus its count at that point; divide by the mass for the
@@ -245,15 +245,15 @@ Policies:
 
 - `random` weights every template in T equally, so its counts are the
   expectation of a uniform choice.
-- `last_successful` dispatches the template in T that served the
-  newest installed truth recorded for the key, preferring the longest
-  unbroken run of serving the newest truths. A template is proven by serving
-  a truth whichever template was dispatched, since an instance's truth is
-  known once it installs. A key with no proven template falls back to its
+- `last_successful` dispatches the template in T that served the newest
+  installed template recorded for the key, preferring the longest unbroken
+  run of serving the newest ones. A template is proven by serving what an
+  instance installed, whichever template was dispatched to it, since that is
+  known once the instance installs. A key with no proven template falls back to its
   longest prefix with one, down to the function alone. With none,
   it rotates through T in recording order. It never defers.
-- `stable(n)` dispatches the newest truth recorded for the key only when
-  the n newest truths are one template, and defers otherwise.
+- `stable(n)` dispatches the newest installed template recorded for the key
+  only when the n newest are one template, and defers otherwise.
 - `specific` matches the instance's IC profile against the
   templates recorded for its key by Warp's partial order: per op site of a
   template's outermost script, an IC not yet entered admits anything, a stub
@@ -265,7 +265,7 @@ Policies:
   outermost stubs, then the one with the most sites, and defers when none is
   admitted or there is no profile. A stub matches by its code (types), not
   its fields (shapes, callees).
-- `oracle` sees the truth and dispatches a template in T that serves it if
+- `oracle` sees what the instance installed and dispatches a template in T that serves it if
   one exists, which bounds every predictor; it is scored once, under
   descriptor `*`.
 

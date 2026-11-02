@@ -91,6 +91,7 @@ def emit(artifact_dir):
 
 
 def main():
+    sys.stdout.reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('variants', nargs='*', help='default: every nav-bench route')
     parser.add_argument('--no-bury', action='store_true',
