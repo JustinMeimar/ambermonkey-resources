@@ -10,7 +10,7 @@ Design notes: `~/spidermonkey/notes/10_30_2026_context_prediction_design.md`
 and `11_01_2026_predictive_context_design.md`.
 
 Captures use the release shell from `justin/ion-recurrence/predictive-signal`,
-which logs `IONCTX` entries (schema 6) beside `IONREC` compilations (schema
+which logs `IONCTX` entries and profiles (schema 7) beside `IONREC` compilations (schema
 11). Each observation runs three independent launches of the same workload with
 different seeds. Two experiments are scored: `record 1, infer 2` records
 templates in run 1 and infers them in run 2; `record 1 and 2, infer 3` records
@@ -122,6 +122,15 @@ between major GCs. Each records `warm_up_count`, `warm_up_resets`, the script's
   `null` means the ring held no bound. Baseline code records returns only if
   it was generated while the log was enabled.
 
+A `profile` event (`hook`: the point) logs the script's Baseline ICs at two
+decision points: `inlining`, when its warm-up count reaches the trial inlining
+threshold, and `request`, when Ion is requested, before Warp reads the ICs.
+Per IC that attached a stub or entered its fallback: `pc`, the fallback's
+entered count, whether it ever failed to attach, and its stubs, newest first,
+each the hash of its code (equal to a transpiled copy's `stub` part), a hash
+of its field parts, and its entered count. Profiles are skipped (`skipped:
+gc`) while an incremental GC is in progress, since stubs hold weak pointers.
+
 A value is its type tag; an object adds its class, structural shape hash and,
 for a scripted function, its function key. Only an instance's earliest entry
 context is scored, and only if it is a first run (warm-up count zero, no
@@ -132,13 +141,16 @@ resets); otherwise it may postdate the instance's own install.
 For each experiment:
 
 - `checks`, per recording run and for the inference run: a ledger giving every
-  request, entry and instance exactly one disposition (reading fails unless
+  request, entry, profile and instance exactly one disposition (reading fails unless
   each sums to what was read), OSR first installs, first entries per instance
   (more than one means two scripts share an instance key), the hook of each
   earliest entry, the warm-up count at each instance's earliest entry,
   the immediate caller's tier (`none` for an empty stack), how the caller's
   returns were bounded (`caller`, `outer`, `none`), and truncation of stacks,
-  arguments and returns.
+  arguments and returns. Profiles per point, profiles logged after their
+  instance's install, and whether each install's own request profile admits
+  its template (`stubs` and `fields` levels; it should, except where Warp
+  folded stubs or the ICs changed between the profile and the snapshot).
 - `separation`, over the recording runs: installed instances of functions
   with two or more templates, split by how their templates differ.
   `coverage`: every pair is ordered by feedback inclusion, so only how much
@@ -165,7 +177,11 @@ For each experiment:
   inlined depth, the most common details (category, op, stub kind, field) and
   the most common CacheIR op-sequence changes. `location_collisions` counts
   sites sharing a location and should be zero.
-- `decisions`, by judge, then policy, then descriptor. The search grid comes
+- `decisions`, by decision point (`entry`, `inlining`, `request`), then judge,
+  then policy, then descriptor. At a profile point an instance is decided when
+  its earliest profile there was logged, still described by its first entry;
+  an instance with no profile there, or only one after its own install, never
+  reached the point, is counted as `unreached`, and defers. The search grid comes
   from `js/src/jit/ion_context_grid.py`, or from a `grid.py` beside
   `analyze.py` if one exists; a grid module's `register(grid)` adds
   descriptors, policies and judges by name, with parameter lists expanded
@@ -183,7 +199,18 @@ For each experiment:
   the key rotates through T in recording order. A template is proven by
   serving a truth whichever template was dispatched, since an instance's
   truth is known once it installs. Neither defers. `oracle` is a policy that
-  sees the truth, so it is scored once, under descriptor `*`. The default
+  sees the truth, so it is scored once, under descriptor `*`. `specific(fields)`
+  matches the instance's IC profile against the templates recorded for its
+  key by Warp's partial order: per op site of a template's outermost script,
+  an IC not yet entered admits anything, a stub Warp would transpile (the
+  newest, with no older stub entered since and no attach failure) admits only
+  the template's stub, an IC Warp would leave generic admits no specialized
+  site, and a bailout admits only an IC not yet entered. Sites a template
+  lacks admit anything, and inlined scripts are not covered. It dispatches
+  the admitted template transpiling the most outermost stubs, then the one
+  with the most sites, and defers when none is admitted or there is no
+  profile. With `fields` a stub must also match in its fields (shapes,
+  callees), without only in its code (types). The default
   judge is `strict`. A policy is a function of what was recorded for its key
   and T, or a class with memory that also observes each recorded outcome. A dispatch is a
   `true_dispatch` if the template serves the instance's truth, otherwise
