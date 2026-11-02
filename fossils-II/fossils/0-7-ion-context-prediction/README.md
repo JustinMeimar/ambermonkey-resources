@@ -210,7 +210,15 @@ For each experiment:
   the admitted template transpiling the most outermost stubs, then the one
   with the most sites, and defers when none is admitted or there is no
   profile. With `fields` a stub must also match in its fields (shapes,
-  callees), without only in its code (types). The default
+  callees), without only in its code (types). `stable(n)` dispatches the
+  newest truth recorded for the key only when the n newest truths are one
+  template, and defers otherwise. `inlined(caller,fallback)` re-roots the
+  subtree of every installed template that inlined the function, as the
+  callee's feedback seen at that call site, and dispatches the templates in
+  T that would serve the newest one (op sites only), preferring the most op
+  sites; with `caller`, only subtrees inlined by the instance's calling
+  function at its calling pc count; without such a subtree it defers, or
+  with `fallback` acts as `last_successful`. The default
   judge is `strict`. A policy is a function of what was recorded for its key
   and T, or a class with memory that also observes each recorded outcome. A dispatch is a
   `true_dispatch` if the template serves the instance's truth, otherwise
@@ -226,4 +234,15 @@ For each experiment:
   `true_dispatch` means a decision saw its own outcome. Costs of each outcome
   are left to whoever reads the matrix.
 
-`browse` reports the same three, with decisions replayed online.
+`browse` reports the same three, with decisions replayed online, plus
+`arrivals`, by judge, policy and descriptor: when each predictor's signal
+arrives. Per installed instance, its arrival is the earliest decision point
+from which every point it reached dispatched a template serving its truth
+(ties count as the fraction that serves); `never` if no such point.
+`arrived` masses are split by the hook of the instance's first entry
+(`enter`, the interpreter; `baseline`, a script Baseline-compiled before its
+first run, which JIT hints imply). `lead_sum` is, per arrival point, the
+sum over arriving mass of the instance's warm-up count at its own Ion
+request minus its count at that point; divide by the mass for the mean
+lead. An arrival at `request` leads by zero. `covered` counts installed
+instances that had a recorded template at some point they reached.
