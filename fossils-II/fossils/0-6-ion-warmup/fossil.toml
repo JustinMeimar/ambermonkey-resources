@@ -1,5 +1,5 @@
 name = "0-6-ion-warmup"
-description = "Lower-tier execution before Ion installation, joined to Ion template recurrence, across independent benchmark and NavBench route runs."
+description = "Lower-tier execution before what each instance installed, by whether a recorded template serves it, across independent benchmark and NavBench route launches."
 default_iterations = 1
 allow_failure = false
 

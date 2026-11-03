@@ -1,33 +1,28 @@
 #!/usr/bin/env python3
-"""Attribute sampled lower-tier execution to Ion compilations and template sets."""
-from collections import Counter, defaultdict
+"""Attribute sampled lower-tier execution to what each instance of the inference
+run installed, by how the templates recorded for it relate to what it installed."""
+from collections import defaultdict
 import json
 from pathlib import Path
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
-import capture
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import record
 
-replay = capture.load(capture.ROOT / 'js/src/jit/ion_recurrence.py')
-warmup = capture.load(capture.ROOT / 'js/src/jit/ion_recurrence_warmup.py')
+recurrence = record.capture.load(record.ANALYZERS[0])
+warmup = record.capture.load(record.ANALYZERS[-1])
 
+# Recording runs and the inference run, by launch number.
+EXPERIMENTS = {'record 1, infer 2': ([1], 2)}
+ONLINE = ('runtime', 'process', 'run')
 SPEEDUPS = (3, 10)
-CLASSES = ('exact', 'served', 'function', 'new')
 
 
-def guest(directory, phase):
-    records, _ = replay.read_traces(sorted((directory / phase).glob('trace*.moz_log')))
-    records = [r for r in records if not r['system'] and not r['self_hosted']]
+def guest(directory, n):
+    records, _ = recurrence.read_traces(
+        sorted(record.launch_directory(directory, n).glob('trace*.moz_log')))
+    records = [r for r in records if recurrence.guest(r)]
     return [r for r in records if r['key_valid']], sum(not r['key_valid'] for r in records)
-
-
-def predictions(training):
-    counts = Counter(replay.template(r) for r in training if r['outcome'] == 'installed')
-    ranked = defaultdict(list)
-    for (function, context, feedback), _ in counts.most_common():
-        ranked[function].append({'function': function, 'context': context,
-                                 'feedback': feedback})
-    return ranked
 
 
 def total(parts):
@@ -38,40 +33,28 @@ def total(parts):
     return dict(result)
 
 
-def lower(function):
-    return total(function['lower'][tier] for tier in warmup.LOWER_TIERS)
+def lower(instance):
+    return total(instance['lower'][tier] for tier in warmup.LOWER_TIERS)
 
 
 def breakdown(chosen):
     return {
-        'functions': len(chosen),
-        'lower': total(lower(f) for f in chosen),
-        'tiers': {tier: total(f['lower'][tier] for f in chosen)
+        'instances': len(chosen),
+        'lower': total(lower(i) for i in chosen),
+        'tiers': {tier: total(i['lower'][tier] for i in chosen)
                   for tier in warmup.LOWER_TIERS},
-        'phases': {phase: total(f['phases'][phase] for f in chosen)
+        'phases': {phase: total(i['phases'][phase] for i in chosen)
                    for phase in warmup.PHASES},
     }
 
 
 # Ion speeds up only the JS itself; native callees run the same either way.
-def by_class(functions, pool):
-    result = {cls: breakdown([f for f in functions if f['classes'][pool] == cls])
-              for cls in CLASSES}
-    hit = sum(result[cls]['lower'].get('js_code_ms', 0) for cls in ('exact', 'served'))
-    result['scaled_hit_js_code_ms'] = {f'speedup_{s}': hit * (1 - 1 / s)
-                                       for s in SPEEDUPS}
-    return result
-
-
-# Feedback-phase time is removable only if the template is chosen at first sight,
-# before any feedback: from the training session's k most frequent templates.
-def predicted(functions, ranked):
-    result = {}
-    for k in (1, 2):
-        chosen = [f for f in functions
-                  if any(replay.serves(t, {**f, 'feedback': frozenset(f['feedback'])})
-                         for t in ranked[f['function']][:k])]
-        result[f'top{k}'] = breakdown(chosen)
+def by_class(instances, pool):
+    result = {c: breakdown([i for i in instances if i['classes'][pool] == c])
+              for c in recurrence.CLASSES}
+    served = result['served']['lower'].get('js_code_ms', 0)
+    result['scaled_served_js_code_ms'] = {f'speedup_{s}': served * (1 - 1 / s)
+                                          for s in SPEEDUPS}
     return result
 
 
@@ -79,37 +62,38 @@ def main():
     observation = json.load(sys.stdin)
     report = json.loads(observation['stdout'][-1])
     directory = Path(report['directory'])
-    evaluation, invalid = guest(directory, 'evaluation')
-    training, _ = guest(directory, 'training')
-    pools = {
-        'runtime': replay.classify(evaluation, scope='runtime'),
-        'session': replay.classify(evaluation, scope='shared'),
-        'training': replay.classify(evaluation, training=training, scope='shared'),
-    }
-    default = max(r['ion_threshold'] for r in evaluation)
-    hinted = sum(r['ion_threshold'] != default for r in evaluation)
-    threads = warmup.read_profile(directory / 'evaluation/profile.json')
-    result = warmup.warmup(evaluation, threads, pools)
-    functions = result['functions']
+    runs = {n: guest(directory, n) for n in range(1, record.LAUNCHES + 1)}
+    _, inferred = EXPERIMENTS['record 1, infer 2']
+    inference, invalid = runs[inferred]
+    installs = recurrence.installed(inference)
+    pools = {name: recurrence.classify(
+                 installs, recurrence.installed([r for n in recorded for r in runs[n][0]]))
+             for name, (recorded, _) in EXPERIMENTS.items()}
+    for scope in ONLINE:
+        pools[f'online ({scope})'] = recurrence.classify(installs, scope=scope)
+    default = max(r['ion_threshold'] for r in inference)
+    hinted = sum(r['ion_threshold'] != default for r in inference)
+    threads = warmup.read_profile(record.launch_directory(directory, inferred) / 'profile.json')
+    result = warmup.warmup(inference, threads, pools)
+    instances = result['functions']
     tiers = defaultdict(list)
     for thread in result['threads'].values():
         for tier, totals in thread['tiers'].items():
             tiers[tier].append(totals)
     metrics = {
-        'functions': len(functions),
-        'invalid_key_requests': invalid,
+        'instances': len(instances),
+        'invalid_template_requests': invalid,
         'ion_threshold': default,
         'hinted_threshold_requests': hinted,
-        'predicted': predicted(functions, predictions(training)),
-        'excluded_requests': result['excluded'],
+        'excluded_instances': result['excluded'],
         'max_process_start_skew_us': result['max_process_start_skew_us'],
         'thread_tiers': {tier: total(parts) for tier, parts in tiers.items()},
         'no_realm_js_ms': sum(t['no_realm_js_ms'] for t in result['threads'].values()),
-        'attributed_lower': total(lower(f) for f in functions),
-        'inlined_in_ion': total(f['inlined_in_ion'] for f in functions),
-        'after_install_lower': total(f['after_install']['lower'] for f in functions),
-        'pools': {pool: by_class(functions, pool) for pool in pools},
-        'function_rows': functions,
+        'attributed_lower': total(lower(i) for i in instances),
+        'inlined_in_ion': total(i['inlined_in_ion'] for i in instances),
+        'after_install_lower': total(i['after_install']['lower'] for i in instances),
+        'pools': {pool: by_class(instances, pool) for pool in pools},
+        'instance_rows': instances,
     }
     print(json.dumps(metrics, indent=2))
 

@@ -1,5 +1,5 @@
 name = "0-5-ion-templates"
-description = "Ion compilation recurrence and candidate backend CPU savings across independent benchmark and NavBench route runs."
+description = "Backend work of what each instance installed, by whether a recorded template serves it, across independent benchmark and NavBench route launches."
 default_iterations = 1
 allow_failure = false
 

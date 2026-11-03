@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Capture profiled training and evaluation browser runs for Ion warmup replay."""
+"""Capture profiled, independent browser launches for the warmup of what
+instances installed."""
 import argparse
 import json
 from pathlib import Path
@@ -14,7 +15,8 @@ BRANCH = 'justin/ion-recurrence/warmup-savings'
 ANALYZERS = [capture.ROOT / 'js/src/jit' / name
              for name in ('ion_recurrence.py', 'ion_recurrence_warmup.py')]
 LOG = 'ionRecurrence:3'
-# Template contexts include profiler instrumentation, so both phases are profiled alike.
+LAUNCHES = 2
+# Template contexts include profiler instrumentation, so every launch is profiled alike.
 PROFILER = {
     'MOZ_PROFILER_STARTUP': '1',
     'MOZ_PROFILER_STARTUP_FEATURES': 'js,cpu',
@@ -24,6 +26,10 @@ PROFILER = {
 }
 # Hints lower Ion thresholds within a runtime; the analysis derives their effect.
 PREFS = {'javascript.options.jithints': 'false'}
+
+
+def launch_directory(directory, launch):
+    return directory / f'launch-{launch}'
 
 
 def command(variant, plan, directory):
@@ -38,7 +44,7 @@ def check_coverage(warmup, records, profile):
     valid = [r for r in records if r['key_valid']]
     result = warmup.warmup(valid, warmup.read_profile(profile), {})
     return {'profiled_threads': len(result['threads']),
-            'attributed_functions': len(result['functions']),
+            'attributed_instances': len(result['functions']),
             'excluded': result['excluded'],
             'max_process_start_skew_us': result['max_process_start_skew_us']}
 
@@ -51,8 +57,8 @@ def main():
     args = parser.parse_args()
     directory = capture.ROOT / 'artifacts/ion-warmup' / f'{time.time_ns()}-{args.variant}'
     plan = capture.plan_for(args.variant)
-    commands = {phase: command(args.variant, plan, directory / phase)
-                for phase in ('training', 'evaluation')}
+    commands = {n: command(args.variant, plan, launch_directory(directory, n))
+                for n in range(1, LAUNCHES + 1)}
     if args.dry_run:
         print(json.dumps({'workload': plan, 'commands': commands}, indent=2))
         return
@@ -74,36 +80,23 @@ def main():
     }
     (directory / 'manifest.json').write_text(json.dumps(metadata, indent=2) + '\n')
     env = capture.environment(plan, drop=(*PROFILER, 'MOZ_PROFILER_SHUTDOWN'))
-    phases = {}
-    for phase, invocation in commands.items():
-        phase_dir = directory / phase
-        error = capture.run_browser(invocation, phase_dir, env, plan, PREFS)
+    coverage = {}
+    for launch, invocation in commands.items():
+        capture_dir = launch_directory(directory, launch)
+        error = capture.run_browser(invocation, capture_dir, env, plan, PREFS)
         if error:
-            sys.exit(f'{phase}: {error}')
-        records, unfinished = replay.read_traces(sorted(phase_dir.glob('trace*.moz_log')))
-        guest = [r for r in records if not r['self_hosted'] and not r['system']]
-        if not any(r['key_valid'] and r['outcome'] == 'installed' for r in guest):
-            sys.exit(f'{phase}: no installed guest compilations with valid keys')
+            sys.exit(f'launch {launch}: {error}')
+        records, _ = replay.read_traces(sorted(capture_dir.glob('trace*.moz_log')))
+        guest = [r for r in records if replay.guest(r)]
+        if not replay.installed(guest):
+            sys.exit(f'launch {launch}: no guest instance installed a valid template')
         try:
-            coverage = check_coverage(warmup, guest, phase_dir / 'profile.json')
+            coverage[launch] = check_coverage(warmup, guest, capture_dir / 'profile.json')
         except (OSError, KeyError, ValueError) as error:
-            sys.exit(f'{phase}: {error}')
-        phases[phase] = (guest, unfinished, len(records) - len(guest), coverage)
+            sys.exit(f'launch {launch}: {error}')
     if capture.digest(capture.LIBXUL) != metadata['binary_sha256']:
-        sys.exit('Browser changed during capture; discard this pair.')
-    training, training_unfinished, training_excluded, training_coverage = phases['training']
-    evaluation, unfinished, excluded, coverage = phases['evaluation']
-    result = {
-        **metadata,
-        'profile_coverage': coverage,
-        'training_profile_coverage': training_coverage,
-        'unfinished_requests': unfinished,
-        'unfinished_training_requests': training_unfinished,
-        'excluded_system_or_self_hosted': excluded,
-        'training_excluded_system_or_self_hosted': training_excluded,
-        'training_finished_guest_requests': len(training),
-        'completed_ns': time.time_ns(),
-    }
+        sys.exit('Browser changed during capture; discard this observation.')
+    result = {**metadata, 'profile_coverage': coverage, 'completed_ns': time.time_ns()}
     (directory / 'report.json').write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps(result))
 
