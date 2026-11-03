@@ -1,20 +1,21 @@
 # Ion template backend work experiment
 
-Measures the backend compilation work of what each instance installed, split
-by whether a recorded template serves it. The terms are those of
-`0-7-ion-context-prediction`: an instance is one script (its process, realm,
-ScriptSource id and extent in that source), named across runs by its
-function key; what it installed is the template of its first installed
-compilation; a recorded template serves it when function and compilation
-context are equal and the recorded feedback is a subset of what it installed.
+Measures the backend compilation work of each script's first Ion
+compilation, split by whether a recorded template serves it. The terms are
+those of `0-7-ion-context-prediction`: a script is one JSScript (its process,
+realm, ScriptSource id and extent in that source), named across runs by its
+function key; its template is that of its first linked Ion compilation with
+a valid template; a recorded template serves it when function and
+compilation context are equal and the recorded feedback is a subset of its
+own.
 
 The benchmark variants `speedometer3` and `jetstream3`, and the ten live
 NavBench route variants, capture IONREC compilation lifecycles using the
 release browser from `justin/ion-recurrence/0-5-backend-savings`. Each
 observation runs two independent launches of the same workload with fresh
 profiles, and one experiment is scored: `record 1, infer 2` records the
-templates launch 1's instances installed and classifies what launch 2's
-instances installed against them. No Ion cache is enabled. JIT hints are on,
+templates of launch 1's scripts and classifies launch 2's scripts against
+them. No Ion cache is enabled. JIT hints are on,
 as in 0-7. Earlier observations are not readable by the current analyzer;
 tag `fossil/0-5-ion-templates` pins the build that produced them.
 
@@ -43,7 +44,7 @@ libxul hash and analyzer hash remain under
 `$FIREFOX_ROOT/artifacts/ion-templates/<timestamp>-<variant>/launch-N/`.
 `manifest.json` is written before capture, and `report.json`, the capture's
 provenance, only after every launch succeeds. A launch fails if no guest
-instance installed a valid template. `analyze.py` re-reads the raw traces
+script was Ion-compiled with a valid template. `analyze.py` re-reads the raw traces
 with the current `js/src/jit/ion_recurrence_replay.py`, which builds on the
 shared reader in `ion_recurrence.py`.
 
@@ -57,24 +58,25 @@ if any visit is missing or reports an error.
 
 ## Output
 
-Guest and self-hosted instances are reported separately; system-realm
+Guest and self-hosted scripts are reported separately; system-realm
 compilations are excluded. For `record 1, infer 2`, and for the inference run
-replayed online (`online (runtime)`, `online (process)`, `online (run)`: what
-other instances in that scope installed and linked before this instance's
-first request, with a 1 ms clock margin between processes), each report
-gives:
+replayed online (`online (runtime)`, `online (process)`, `online (run)`: the
+templates other scripts in that scope linked before this script's first Ion
+compilation started, with a 1 ms clock margin between processes), each
+report gives:
 
-- `classes`: per class, the instances, and the backend elapsed and CPU time
-  of what they installed. `served`: a recorded template serves it.
+- `classes`: per class, the scripts, and the backend elapsed and CPU time
+  of their first Ion compilations. `served`: a recorded template serves it.
   `not_served`: templates were recorded in its compilation context, none
   serves it. `other_context`: templates were recorded only in other
   contexts. `no_template`: none were recorded for its function. Under
-  `record 1, infer 2`, `served` is the instances 0-7's oracle dispatches to
-  correctly, less any 0-7 excludes for lacking a logged first entry.
-- `other_compilations`: every compilation that is not what an instance
-  installed, by why: `later_install`, `not_installed:<outcome>`, or
-  `invalid_template`. `instances_with_other_compilations` counts the
-  instances they belong to.
+  `record 1, infer 2`, `served` is the scripts 0-7's oracle dispatches to
+  correctly at the first call, summed over both groups, less any 0-7
+  excludes (no logged first call, warm-up resets).
+- `other_compilations`: every compilation that is not a script's first Ion
+  compilation, by why: `linked_later`, `not_linked:<outcome>`, or
+  `invalid_template`. `scripts_with_other_compilations` counts the scripts
+  they belong to.
 - `key_failures`: invalid templates by reason (bits in
   `js/src/jit/ion-recurrence.md`).
 
@@ -83,9 +85,9 @@ inference run.
 
 ## Interpretation
 
-A served instance's backend work is the most a template dispatched to it
+A served script's backend work is the most a template dispatched to it
 could remove, before lookup, loading and binding costs, and assuming the
-dispatch is correct: false dispatches and the instances that never install
+dispatch is correct: false dispatches and the scripts never Ion-compiled
 are not costed here (see 0-7). Backend CPU is helper-thread work, not page
 time or benchmark speedup. The recorded schedule stays fixed; the replay does
 not simulate earlier installation or changed execution. A template preserves
