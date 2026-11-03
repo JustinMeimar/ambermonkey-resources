@@ -227,7 +227,9 @@ For each experiment:
   template would have run. Ties weight each choice equally, so counts can
   be fractional; `ties` counts such decisions and `unseen_keys` the
   decisions whose key was never recorded. Costs of each outcome are left to
-  whoever reads the table.
+  whoever reads the table. `by_class` splits the outcomes by what was
+  recorded for the script's descriptor key (see Predictors): `one_template`
+  and `never` were decided by the descriptor alone, the rest by the policy.
 
 - `earliest_correct`: one row per policy, descriptor and group. Per
   Ion-compiled script, the earliest decision point from which every point it
@@ -247,14 +249,42 @@ A predictor is a descriptor and a policy. They come from
 `js/src/jit/ion_context_predictors.py`, or from a `predictors.py` beside
 `analyze.py` if one exists; its `register(predictors)` adds descriptors and
 policies by name, with parameter lists expanded into one entry each, and
-every pair is scored in a single replay.
+every pair is scored in a single replay. An analysis scores at most 16
+descriptors.
+
+The descriptor decides first. The outcomes recorded for a script's key,
+restricted to the templates in T and to scripts never Ion-compiled, fall in
+one class: `unseen`, `never` (only scripts never Ion-compiled), `one_template`,
+`one_template_and_never`, or `two_or_more`. On `one_template` the descriptor
+dispatches that template and on `never` it defers, whatever the policy.
+Only the other classes reach the policy, which is a fail-safe.
 
 Every descriptor is keyed within a function key. The default is
-`context(hint,tiers,callers)`: the hint bit if `hint`, then the tiers of the
-`tiers` nearest callers, then the function keys of the `callers` nearest,
-most general first. With every choice zero it is the function alone.
+`context(...)`, with these parts, most general first, so that a key's
+prefixes generalize it:
+
+- `hint`: the hint bit.
+- process state, from the run's own events in time order before the first
+  call, in its process: `compiled` (a JSScript of the same function had
+  linked an Ion compilation), `siblings` (log2 of the earlier first calls of
+  the function), `age` and `realm_age` (log2 milliseconds since the
+  process's epoch and since the realm's first call), `sibling_template` (the
+  template the newest such compilation installed), `sibling_templates`
+  (every template they installed), `caller_template` (the newest installed
+  by one whose first call had the same nearest caller).
+- `tiers`: the tiers of the nearest callers.
+- `callers`: the function keys of the nearest callers.
+- `sites`: the (function key, pc) call sites of the nearest callers.
+- `backoff=n`: the key, then its prefixes dropping up to n parts; a script
+  is decided at the first that was recorded.
+
+The default slate is a ladder from the function key alone through caller
+context and process state to the best descriptors found by a beam search
+over these parts.
 
 Policies:
+
+- `defer` always defers, so its counts are the descriptor's alone.
 
 - `random` weights every template in T equally, so its counts are the
   expectation of a uniform choice.

@@ -160,6 +160,7 @@ svg text { fill: var(--muted); font-family: var(--font-data); font-size: 10px; }
     <p class="lede">Outcomes are counted per JSScript. Ties between choices count fractionally.</p>
     <div class="grid2">
       <div class="card"><h3>Outcomes at this point</h3><div id="conf"></div></div>
+      <div class="card"><h3>What the descriptor resolved</h3><p class="small muted" style="margin:0 0 8px">JSScripts by what was recorded for their descriptor key among the templates in their compilation context. The descriptor alone dispatches a key's only template, and defers on a key recorded only for JSScripts never Ion-compiled; the policy decides the rest.</p><div id="resolve"></div></div>
       <div class="card"><h3>Across decision points</h3><div id="across"></div></div>
       <div class="card"><h3>Earliest correct point</h3><p class="small muted" style="margin:0 0 8px">Per Ion-compiled JSScript, the earliest point from which every point it reached dispatched a template serving its first Ion compilation.</p><div id="earliest"></div></div>
       <div class="card"><h3>Dispatches to JSScripts never Ion-compiled, by warm-up reached</h3><p class="small muted" style="margin:0 0 8px">JSScripts dispatched to that were never Ion-compiled, by the highest warm-up count they reached, as powers of two. This bounds how long the dispatched template would have run.</p><div id="warm"></div></div>
@@ -229,6 +230,7 @@ function addInto(acc, r) {
   for (const k of ["ties", "unseen_keys", "unreached"]) acc[k] = (acc[k] || 0) + (r[k] || 0);
   acc.uncovered = acc.uncovered || {}; for (const [k, v] of Object.entries(r.uncovered || {})) acc.uncovered[k] = (acc.uncovered[k] || 0) + v;
   acc.warm = acc.warm || {}; for (const [k, v] of Object.entries(r.never_ion_compiled_dispatch_warm_up || {})) acc.warm[k] = (acc.warm[k] || 0) + v;
+  acc.by_class = acc.by_class || {}; for (const [k, os] of Object.entries(r.by_class || {})) { const a = acc.by_class[k] = acc.by_class[k] || {}; for (const [o, v] of Object.entries(os)) a[o] = (a[o] || 0) + v; }
   return acc;
 }
 function cells(point) {
@@ -348,6 +350,19 @@ function confusion(c) {
   </dl>`;
 }
 
+const CLASSES = [["one_template", "one template", "descriptor dispatches"], ["never", "only never Ion-compiled", "descriptor defers"],
+  ["one_template_and_never", "one template and never Ion-compiled", "policy"], ["two_or_more", "two or more templates", "policy"], ["unseen", "key never recorded", "policy"]];
+function resolution(c) {
+  const bc = c.by_class || {};
+  if (!Object.keys(bc).length) return `<p class="empty">This analysis predates descriptor resolution.</p>`;
+  const total = Object.values(bc).reduce((s, os) => s + Object.values(os).reduce((a, v) => a + v, 0), 0) || 1;
+  const cols = OUTCOMES.filter(([o]) => Object.values(bc).some(os => os[o]));
+  return `<div class="scroll"><table class="small"><thead><tr><th>key recorded</th><th>decided by</th><th class="num">JSScripts</th>${cols.map(o => `<th class="num" title="${esc(o[2])}">${esc(o[1])}</th>`).join("")}</tr></thead><tbody>
+    ${CLASSES.filter(([k]) => bc[k]).map(([k, label, by]) => { const os = bc[k], n = Object.values(os).reduce((a, v) => a + v, 0);
+      return `<tr><td>${esc(label)}</td><td class="muted">${esc(by)}</td><td class="num">${fmt(n)} <small>${(100 * n / total).toFixed(0)}%</small></td>${cols.map(([o]) => `<td class="num">${os[o] ? fmt(os[o]) : ""}</td>`).join("")}</tr>`; }).join("")}
+  </tbody></table></div><p class="small muted" style="margin:6px 0 0">${cols.map(o => `${esc(o[1])}: ${esc(o[2])}`).join("; ")}</p>`;
+}
+
 function lineChart(series, xs) {
   const W = 420, H = 190, L = 48, R = 10, T = 10, B = 44;
   const max = Math.max(1, ...series.flatMap(s => s.values));
@@ -369,6 +384,7 @@ function renderPredictor() {
   $("#pred-title").innerHTML = sel === "oracle|*" ? "Oracle" : `<span class="mono">${esc(p)}</span> over <span class="mono">${esc(d)}</span>`;
   const c = cells(state.point)[sel] || {};
   $("#conf").innerHTML = confusion(c);
+  $("#resolve").innerHTML = resolution(c);
   const ps = points(), per = ps.map(pt => cells(pt)), ora = per.map(x => x["oracle|*"] || {}), mine = per.map(x => x[sel] || {});
   const series = [
     { name: "true dispatch", color: "--o-T", values: mine.map(v => v.true_dispatch || 0) },
