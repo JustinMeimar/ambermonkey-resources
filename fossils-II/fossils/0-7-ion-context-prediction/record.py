@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
 import capture
 import navbench_routes
 
-BRANCH = 'justin/ion-recurrence/predictive-signal'
+BRANCH = 'justin/ion-recurrence/0-7-predictive-signal'
 ANALYZERS = [capture.ROOT / 'js/src/jit' / name
              for name in ('ion_recurrence.py', 'ion_context.py')]
 # The default predictors the context analyzer scores.

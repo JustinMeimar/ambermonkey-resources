@@ -5,7 +5,7 @@ later, its IC state) predict which recorded Ion template it will install, and
 how early does that signal arrive? Scored as true/false dispatches and
 deferrals; costs are applied later.
 
-Branch: `justin/ion-recurrence/predictive-signal` (head `a0ad2f9c`).
+Branch: `justin/ion-recurrence/0-7-predictive-signal` (head `a0ad2f9c`).
 
 ## Framing agreed today
 

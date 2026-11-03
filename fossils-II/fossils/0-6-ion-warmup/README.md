@@ -14,7 +14,7 @@ installed.
 The variants and launches are those of 0-5: two independent launches with
 fresh profiles, scored as `record 1, infer 2`, with no cache enabled. Build
 with `just build build-browser-release` from
-`justin/ion-recurrence/warmup-savings` (IONREC with the last IC stub
+`justin/ion-recurrence/0-6-warmup-savings` (IONREC with the last IC stub
 fields), then:
 
 ```sh

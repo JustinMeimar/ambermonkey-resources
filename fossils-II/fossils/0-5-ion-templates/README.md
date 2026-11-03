@@ -10,7 +10,7 @@ context are equal and the recorded feedback is a subset of what it installed.
 
 The benchmark variants `speedometer3` and `jetstream3`, and the ten live
 NavBench route variants, capture IONREC compilation lifecycles using the
-release browser from `justin/ion-recurrence/backend-savings`. Each
+release browser from `justin/ion-recurrence/0-5-backend-savings`. Each
 observation runs two independent launches of the same workload with fresh
 profiles, and one experiment is scored: `record 1, infer 2` records the
 templates launch 1's instances installed and classifies what launch 2's

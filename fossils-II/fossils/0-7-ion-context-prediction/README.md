@@ -9,7 +9,7 @@ is the template of its first installed root compilation, or none.
 Design notes: `~/spidermonkey/notes/10_30_2026_context_prediction_design.md`
 and `11_01_2026_predictive_context_design.md`.
 
-Captures use the release shell from `justin/ion-recurrence/predictive-signal`,
+Captures use the release shell from `justin/ion-recurrence/0-7-predictive-signal`,
 which logs `IONCTX` entries, IC changes and request profiles (schema 8) beside `IONREC` compilations (schema
 11). Each observation runs two independent launches of the same workload with
 different seeds, and one experiment is scored: `record 1, infer 2` records

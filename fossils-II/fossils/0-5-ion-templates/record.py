@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
 import capture
 import navbench_routes
 
-BRANCH = 'justin/ion-recurrence/backend-savings'
+BRANCH = 'justin/ion-recurrence/0-5-backend-savings'
 ANALYZERS = [capture.ROOT / 'js/src/jit' / name
              for name in ('ion_recurrence.py', 'ion_recurrence_replay.py')]
 LOG = 'ionRecurrence:3'
