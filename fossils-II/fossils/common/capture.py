@@ -47,8 +47,8 @@ def contains(binary, *needles):
                        for needle in needles)
 
 
-def plan_for(variant):
-    return (navbench_routes.workload(variant)
+def plan_for(variant, passes=None):
+    return (navbench_routes.workload(variant, passes)
             if variant in navbench_routes.routes() else None)
 
 

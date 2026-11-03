@@ -12,9 +12,13 @@ def routes():
     return list(tomllib.loads(CONFIG.read_text())['routes'])
 
 
-def workload(variant):
+def workload(variant, passes=None):
+    """The route's Browsertime commands; |passes| overrides the configured
+    number of passes."""
     source = CONFIG.read_bytes()
     config = tomllib.loads(source.decode())
+    if passes is not None:
+        config['passes'] = passes
     route = config['routes'][variant]['visits']
     commands = []
     if config['warmup_ms']:

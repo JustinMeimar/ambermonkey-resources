@@ -18,6 +18,8 @@ PREDICTORS = capture.ROOT / 'js/src/jit/ion_context_predictors.py'
 WORKLOAD = Path(__file__).resolve().parent / 'workloads/context.js'
 LOG = 'ionRecurrence:3,ionContext:3'
 LAUNCHES = 2
+# Routes already revisit pages, so one pass per launch.
+PASSES = 1
 REALMS = 200
 SHELL_FLAGS = ['--ion-offthread-compile=off', '--baseline-warmup-threshold=10',
                '--ion-warmup-threshold=100']
@@ -64,7 +66,7 @@ def main():
     parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
     shell = args.variant in SHELL_VARIANTS
-    plan = None if shell else capture.plan_for(args.variant)
+    plan = None if shell else capture.plan_for(args.variant, PASSES)
     directory = capture.ROOT / 'artifacts/ion-context' / f'{time.time_ns()}-{args.variant}'
     commands = {n: command(args.variant, plan, launch_directory(directory, n), n)
                 for n in range(1, launches(args.variant) + 1)}
