@@ -97,22 +97,19 @@ details > summary { cursor: pointer; font-weight: 600; font-size: 13px; }
 button.more { font: 500 12px var(--font-ui); border: 1px solid var(--line-strong); background: var(--bg); color: var(--ink); border-radius: 6px; padding: 5px 10px; cursor: pointer; margin-top: 8px; }
 .empty { color: var(--muted); font-style: italic; }
 svg text { fill: var(--muted); font-family: var(--font-data); font-size: 10px; }
-.tree { display: grid; gap: 4px; }
 .stale { margin: 0; padding: 10px 14px; border: 1px solid var(--o-f); border-radius: 8px; background: color-mix(in srgb, var(--o-f) 14%, var(--panel)); font-size: 13px; }
 .seg button:disabled { opacity: .45; cursor: not-allowed; }
-.tnode { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
-.tnode .tl { font-weight: 600; font-size: 13px; }
-.tnode .tl small { font-weight: 400; color: var(--muted); margin-left: 6px; }
-.tnode .tc { font-family: var(--font-data); font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
-.tnode .tc b { color: var(--ink); font-weight: 500; }
-.tnode .tbar { grid-column: 1 / -1; height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; display: flex; }
-.tnode .tbar > div { min-width: 0; }
-.tnode.focus { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
-.tkids { display: grid; gap: 4px; margin-left: 14px; padding-left: 12px; border-left: 1px solid var(--line-strong); }
-.tunit { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); padding: 4px 0 2px; }
-.tleaves { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px; }
-.tleaf { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 4px 8px; border-radius: 5px; font-size: 12px; border: 1px solid var(--line); }
-.tleaf b { font-family: var(--font-data); font-weight: 500; }
+.tree { font-size: 13px; }
+.trow { display: grid; grid-template-columns: minmax(0, 1fr) 10ch 10ch; gap: 0 16px; align-items: baseline; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.trow.head { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; border-bottom-color: var(--line-strong); }
+.trow .n { font-family: var(--font-data); font-variant-numeric: tabular-nums; text-align: right; }
+.trow .lab { min-width: 0; }
+.trow .lab small { color: var(--muted); margin-left: 6px; }
+.trow.focus .lab { font-weight: 600; }
+.trow.focus { background: var(--accent-soft); }
+.tleafrow { padding: 6px 0 10px; border-bottom: 1px solid var(--line); }
+.tleafrow .stack { height: 14px; }
+.tleafrow .stack-labels { font-size: 12px; margin-top: 6px; }
 .terms { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 14px; font-size: 12px; margin: 0 0 14px; max-width: 110ch; }
 .terms dt { font-weight: 600; } .terms dd { margin: 0; color: var(--muted); }
 @media (max-width: 560px) { .terms { grid-template-columns: minmax(0, 1fr); } .terms dd { margin-bottom: 4px; } }
@@ -277,31 +274,30 @@ function renderRun() {
     .reduce((s, [, v]) => s + Object.entries(v).filter(([k]) => !t || t.includes(k)).reduce((a, [, n]) => a + n, 0), 0);
   const totalScripts = scripts() || 1;
   const leaves = (f, t) => { const acc = {}; for (const r of selRows) if (match(r, f, t)) addInto(acc, r); return acc; };
-  const leafHtml = (f, t) => {
+  const leafHtml = (f, t, depth) => {
     const c = leaves(f, t), unc = c.uncovered || {};
     const items = OUTCOMES.filter(o => f === "ion_compiled" || o[0].startsWith("never")).map(o => [o[2], c[o[0]] || 0, `var(${o[3]})`]);
     const other = (unc.other_context || 0) + (unc.unknown_context || 0);
     if (other) items.push(["no template in its compilation context", other, "var(--line-strong)"]);
-    return `<div class="tleaves">${items.map(([l, v, col]) => `<div class="tleaf" style="background:color-mix(in srgb, ${col} 18%, transparent);border-color:${col}"><span>${esc(l)}</span><b>${fmt(v)}</b></div>`).join("")}</div>`;
+    const total = items.reduce((a, x) => a + x[1], 0) || 1, shown = items.filter(x => x[1]);
+    return `<div class="tleafrow" style="padding-left:${depth * 18}px"><div class="stack">${shown.map(([l, v, col]) => `<div style="flex-basis:${100 * v / total}%;background:${col}" data-tip="${esc(l)}: ${fmt(v)}"></div>`).join("")}</div>
+      <div class="stack-labels">${shown.map(([l, v, col]) => `<span><span class="sw" style="background:${col}"></span>${esc(l)} <b class="mono">${fmt(v)}</b></span>`).join("")}</div></div>`;
   };
-  const node = (label, note, f, t, kids = "", focus = false) => {
-    const n = scripts(f, t), share = 100 * n / totalScripts;
-    return `<div class="tnode${focus ? " focus" : ""}"><span class="tl">${esc(label)}${note ? `<small>${esc(note)}</small>` : ""}</span>
-      <span class="tc"><b>${fmt(fns(f, t))}</b> functions · <b>${fmt(n)}</b> scripts</span>
-      <div class="tbar"><div style="flex-basis:${share}%;background:var(--accent)" data-tip="${fmt(n)} of ${fmt(totalScripts)} scripts"></div></div></div>${kids ? `<div class="tkids">${kids}</div>` : ""}`;
-  };
-  const unit = `<div class="tunit">unit: scripts, decided at ${esc(pointLabel(state.point))} by ${esc(state.sel === "oracle|*" ? "the oracle" : state.sel.replace("|", " over "))}</div>`;
+  const row = (depth, label, note, f, t, focus = false) =>
+    `<div class="trow${focus ? " focus" : ""}"><span class="lab" style="padding-left:${depth * 18}px">${depth ? "&#x2514;&#x2009;" : ""}${esc(label)}${note ? `<small>${esc(note)}</small>` : ""}</span><span class="n">${fmt(fns(f, t))}</span><span class="n">${fmt(scripts(f, t))}</span></div>`;
   const recorded = ["one", "two_or_more"];
-  $("#run-body").innerHTML = `<div class="tree">${node("All functions called", "inference run", null, null,
-    node("Reached Ion", "a script was Ion-compiled", "ion_compiled", null,
-      node("No template recorded", "", "ion_compiled", ["none"]) +
-      node("Template recorded", "", "ion_compiled", recorded,
-        node("One template", "", "ion_compiled", ["one"], unit + leafHtml("ion_compiled", ["one"])) +
-        node("Two or more templates", "the predictor chooses", "ion_compiled", ["two_or_more"], unit + leafHtml("ion_compiled", ["two_or_more"]), true))) +
-    node("Never reached Ion", "no script was Ion-compiled", "never_ion_compiled", null,
-      node("No template recorded", "", "never_ion_compiled", ["none"]) +
-      node("Template recorded", "every dispatch is wasted", "never_ion_compiled", recorded, unit + leafHtml("never_ion_compiled", recorded))))}</div>
-    <p class="small muted" style="margin:10px 0 0">Function counts ignore the script filter; script counts and outcomes follow it. Bars are each node's share of all scripts. Templates are counted in any compilation context; a script is scored only against the templates in its own.</p>`;
+  $("#run-body").innerHTML = `<div class="tree">
+    <div class="trow head"><span>functions of the inference run</span><span class="n">functions</span><span class="n">scripts</span></div>
+    ${row(0, "All called", "", null, null)}
+    ${row(1, "Reached Ion", "", "ion_compiled", null)}
+    ${row(2, "No template recorded", "", "ion_compiled", ["none"])}
+    ${row(2, "One template", "", "ion_compiled", ["one"])}${leafHtml("ion_compiled", ["one"], 3)}
+    ${row(2, "Two or more templates", "the predictor chooses", "ion_compiled", ["two_or_more"], true)}${leafHtml("ion_compiled", ["two_or_more"], 3)}
+    ${row(1, "Never reached Ion", "", "never_ion_compiled", null)}
+    ${row(2, "No template recorded", "", "never_ion_compiled", ["none"])}
+    ${row(2, "Template recorded", "any dispatch is wasted", "never_ion_compiled", recorded)}${leafHtml("never_ion_compiled", recorded, 3)}
+  </div>
+  <p class="small muted" style="margin:10px 0 0">Colored bars are scripts, decided at ${esc(pointLabel(state.point))} by ${esc(state.sel === "oracle|*" ? "the oracle" : state.sel.replace("|", " over "))}. Function counts ignore the script filter. Templates are counted in any compilation context; a script is scored only against those in its own.</p>`;
 }
 
 const METRICS = [...OUTCOMES.map(o => [o[0], o[2], o[3]]), ["unseen_keys", "key never recorded", "--accent"], ["ties", "ties", "--o-tie"]];
@@ -316,11 +312,11 @@ function renderGrid() {
   const sortCol = state.sel.split("|")[0];
   if (state.sort === "value" && pol.includes(sortCol)) rows.sort((a, b) => ((all[sortCol + "|" + b] || {})[m] || 0) - ((all[sortCol + "|" + a] || {})[m] || 0));
   const cellHtml = (key, v) => { const a = max ? v / max : 0;
-    return `<td class="cell${key === state.sel ? " sel" : ""}" data-key="${esc(key)}" style="background:color-mix(in srgb, var(${col}) ${Math.round(a * 85)}%, transparent)" data-tip="${esc(key.replace("|", " × "))}\n${esc(m.replace(/_/g, " "))}: ${fmt(v)}">${fmt(v)}</td>`; };
+    return `<td class="cell${key === state.sel ? " sel" : ""}" data-key="${esc(key)}" style="background:color-mix(in srgb, var(${col}) ${Math.round(a * 85)}%, transparent)" data-tip="${esc(key.replace("|", " \u00d7 "))}\n${esc(m.replace(/_/g, " "))}: ${fmt(v)}">${fmt(v)}</td>`; };
   $("#heat").innerHTML = `<thead><tr><th>descriptor \\ policy</th>${pol.map(p => `<th class="colh">${esc(p)}</th>`).join("")}</tr></thead><tbody>
     ${rows.map(d => `<tr><th class="rowh">${esc(d)}</th>${pol.map(p => cellHtml(p + "|" + d, (all[p + "|" + d] || {})[m] || 0)).join("")}</tr>`).join("")}
     <tr><th class="rowh">oracle</th>${cellHtml("oracle|*", oracle[m] || 0)}<td colspan="${pol.length - 1}" class="small muted">a recorded template serving each script's first Ion compilation, whenever one exists</td></tr></tbody>`;
-  $("#grid-note").textContent = `${des.length} descriptors × ${pol.length} policies, ${pointLabel(state.point)}, ${state.group === "all" ? "all" : state.group === "hinted" ? "JIT-hinted" : "not hinted"} ${state.kind === "self_hosted" ? "self-hosted" : "guest"} scripts`;
+  $("#grid-note").textContent = `${des.length} descriptors \u00d7 ${pol.length} policies, ${pointLabel(state.point)}, ${state.group === "all" ? "all" : state.group === "hinted" ? "JIT-hinted" : "not hinted"} ${state.kind === "self_hosted" ? "self-hosted" : "guest"} scripts`;
 }
 
 function confusion(c) {
@@ -470,7 +466,7 @@ function renderDetail(fd, f) {
       <td class="small">${t.serves.length ? t.serves.map(j => "T" + j).join(" ") : ""}</td></tr>`).join("");
   const instRows = insts.slice(0, 400);
   el.innerHTML = `<div class="detail">
-    <div><h3>${esc(f.label || f.function)}</h3><div class="small muted mono">function ${esc(f.function)} · templates differ by ${esc(f.kind)} · ${contexts.length} compilation context${contexts.length > 1 ? "s" : ""}</div></div>
+    <div><h3>${esc(f.label || f.function)}</h3><div class="small muted mono">function ${esc(f.function)} \u00b7 templates differ by ${esc(f.kind)} \u00b7 ${contexts.length} compilation context${contexts.length > 1 ? "s" : ""}</div></div>
     <div><h3>Templates</h3><div class="scroll"><table class="small"><thead><tr><th></th><th>context</th><th>recorded</th><th class="num">stubs transpiled</th><th class="num">sites</th>
       ${runs.flatMap(r => groupsAll.map(g => `<th class="num">${r === "inference" ? "inference run" : "run " + esc(r)}<br>${g === "hinted" ? "JIT-hinted" : "not hinted"}</th>`)).join("")}<th>serves</th></tr></thead><tbody>${tinfo}</tbody></table></div>
       <p class="small muted">Counts are scripts whose first Ion compilation had this template. A template serves another with the same context whose feedback contains its own. Stubs transpiled counts op sites of the outermost script.</p></div>
@@ -500,7 +496,7 @@ function renderDetail(fd, f) {
     if (c != null) { g.fillStyle = css("--ink"); g.fillRect(xs[c], 0, px, 2); }
     cv.addEventListener("mousemove", e => { const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) * cv.width / r.width;
       let i = xs.findIndex((v, j) => mx >= v && mx < v + px + gap); if (i < 0) { tipHide(); return; }
-      tipShow(e, `${preds[i][0]} × ${preds[i][1]}\n${(CODE[s[i]] || ["", "", "?"])[2]}`); });
+      tipShow(e, `${preds[i][0]} \u00d7 ${preds[i][1]}\n${(CODE[s[i]] || ["", "", "?"])[2]}`); });
     cv.addEventListener("mouseleave", tipHide);
     cv.addEventListener("click", e => { const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) * cv.width / r.width;
       const i = xs.findIndex(v => mx >= v && mx < v + px + gap); if (i >= 0) select(preds[i][0] + "|" + preds[i][1]); });
