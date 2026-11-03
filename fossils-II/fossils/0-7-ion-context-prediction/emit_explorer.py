@@ -30,9 +30,17 @@ def main():
     data = output / 'data'
     data.mkdir(parents=True, exist_ok=True)
     for variant, analysis in sorted(analyzed.items()):
-        payload = {'variant': variant, 'experiments': unwrap(analysis)}
+        experiments = unwrap(analysis)
+        # Per-function tables are most of the data, so they go in a file of
+        # their own: published files are limited to 16 MB each.
+        functions = {name: {kind: e.pop('functions') for kind, e in kinds.items()
+                            if 'functions' in e}
+                     for name, kinds in experiments.items()}
+        payload = {'variant': variant, 'experiments': experiments, 'functions_file': True}
         (data / f'{variant}.json').write_text(json.dumps(payload, separators=(',', ':')))
-    variants = sorted(p.stem for p in data.glob('*.json') if p.stem != 'index')
+        (data / f'{variant}.functions.json').write_text(json.dumps(functions, separators=(',', ':')))
+    variants = sorted(p.stem for p in data.glob('*.json')
+                      if p.stem != 'index' and not p.stem.endswith('.functions'))
     # Data files from analyses that predate the narrowing counts.
     stale = [v for v in variants
              if '"population"' not in (data / f'{v}.json').read_text()]

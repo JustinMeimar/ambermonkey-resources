@@ -573,7 +573,14 @@ function normalize(data) {
 async function loadVariant(v) {
   const res = await fetch(`data/${encodeURIComponent(v)}.json`);
   if (!res.ok) throw new Error(`data/${v}.json: ${res.status}`);
-  state.data = normalize(await res.json()); fcache = null; state.fopen = null;
+  const data = await res.json();
+  if (data.functions_file) {
+    const fr = await fetch(`data/${encodeURIComponent(v)}.functions.json`);
+    if (!fr.ok) throw new Error(`data/${v}.functions.json: ${fr.status}`);
+    for (const [name, byKind] of Object.entries(await fr.json()))
+      for (const [kind, f] of Object.entries(byKind)) data.experiments[name][kind].functions = f;
+  }
+  state.data = normalize(data); fcache = null; state.fopen = null;
   const exps = Object.keys(state.data.experiments);
   state.experiment = exps.includes(state.experiment) ? state.experiment : exps[exps.length - 1];
   store.set("workload", v); renderAll();
