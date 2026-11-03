@@ -107,6 +107,7 @@ svg text { fill: var(--muted); font-family: var(--font-data); font-size: 10px; }
 .trow .n small, .tleafrow small { color: var(--muted); font-size: 11px; margin-left: 4px; }
 .trow .lab small { color: var(--muted); margin-left: 6px; }
 .trow.focus .lab { font-weight: 600; }
+.trow.sub { color: var(--muted); font-size: 12px; border-bottom: 0; }
 .trow.focus { background: var(--accent-soft); }
 .tleafrow { padding: 6px 0 10px; border-bottom: 1px solid var(--line); }
 .tleafrow .stack { height: 14px; }
@@ -275,11 +276,9 @@ function renderRun() {
     .reduce((s, [, v]) => s + Object.entries(v).filter(([k]) => !t || t.includes(k)).reduce((a, [, n]) => a + n, 0), 0);
   const totalScripts = scripts() || 1;
   const leaves = (f, t) => { const acc = {}; for (const r of selRows) if (match(r, f, t)) addInto(acc, r); return acc; };
-  const leafHtml = (f, t, depth) => {
+  const leafHtml = (f, t, depth, compiled) => {
     const c = leaves(f, t), unc = c.uncovered || {};
-    const items = OUTCOMES.filter(o => f === "ion_compiled" || o[0].startsWith("never")).map(o => [o[2], c[o[0]] || 0, `var(${o[3]})`]);
-    const other = (unc.other_context || 0) + (unc.unknown_context || 0);
-    if (other) items.push(["no template in its compilation context", other, "var(--line-strong)"]);
+    const items = OUTCOMES.filter(o => o[0].startsWith("never") !== compiled).map(o => [o[2].replace(/^never Ion-compiled, /, ""), c[o[0]] || 0, `var(${o[3]})`]);
     const total = items.reduce((a, x) => a + x[1], 0) || 1, shown = items.filter(x => x[1]);
     return `<div class="tleafrow" style="padding-left:${depth * 18}px"><div class="stack">${shown.map(([l, v, col]) => `<div style="flex-basis:${100 * v / total}%;background:${col}" data-tip="${esc(l)}: ${fmt(v)}"></div>`).join("")}</div>
       <div class="stack-labels">${shown.map(([l, v, col]) => `<span><span class="sw" style="background:${col}"></span>${esc(l)} <b class="mono">${fmt(v)}</b>${share(v, total)}</span>`).join("")}</div></div>`;
@@ -290,18 +289,29 @@ function renderRun() {
     const pf = parent ? fns(...parent) || 1 : 0, ps = parent ? scripts(...parent) || 1 : 0;
     return `<div class="trow${focus ? " focus" : ""}"><span class="lab" style="padding-left:${depth * 18}px">${depth ? "&#x2514;&#x2009;" : ""}${esc(label)}${note ? `<small>${esc(note)}</small>` : ""}</span><span class="n">${fmt(nf)}${parent ? share(nf, pf) : ""}</span><span class="n">${fmt(ns)}${parent ? share(ns, ps) : ""}</span></div>`; };
   const recorded = ["one", "two_or_more"];
+  const scriptRows = (f, t, depth) => {
+    const c = leaves(f, t), unc = c.uncovered || {};
+    const ion = OUTCOMES.slice(0, 4).reduce((a, o) => a + (c[o[0]] || 0), 0);
+    const cold = (c.never_ion_compiled_dispatch || 0) + (c.never_ion_compiled_deferral || 0);
+    const other = (unc.other_context || 0) + (unc.unknown_context || 0);
+    const all = ion + cold + other || 1;
+    const sub = (label, n, html) => `<div class="trow sub"><span class="lab" style="padding-left:${depth * 18}px">&#x2514;&#x2009;${esc(label)}</span><span class="n"></span><span class="n">${fmt(n)}${share(n, all)}</span></div>${html}`;
+    return (f === "ion_compiled" ? sub("scripts Ion-compiled", ion, leafHtml(f, t, depth + 1, true)) : "")
+      + sub("scripts never Ion-compiled", cold, leafHtml(f, t, depth + 1, false))
+      + (other ? sub("scripts with no template in their compilation context", other, "") : "");
+  };
   $("#run-body").innerHTML = `<div class="tree">
     <div class="trow head"><span>functions of the inference run</span><span class="n">functions</span><span class="n">scripts</span></div>
     ${row(0, "All called", "", null, null)}
     ${row(1, "Reached Ion", "", "ion_compiled", null, false, [null, null])}
     ${row(2, "No template recorded", "", "ion_compiled", ["none"], false, ["ion_compiled", null])}
-    ${row(2, "One template", "", "ion_compiled", ["one"], false, ["ion_compiled", null])}${leafHtml("ion_compiled", ["one"], 3)}
-    ${row(2, "Two or more templates", "the predictor chooses", "ion_compiled", ["two_or_more"], true, ["ion_compiled", null])}${leafHtml("ion_compiled", ["two_or_more"], 3)}
+    ${row(2, "One template", "", "ion_compiled", ["one"], false, ["ion_compiled", null])}${scriptRows("ion_compiled", ["one"], 3)}
+    ${row(2, "Two or more templates", "the predictor chooses", "ion_compiled", ["two_or_more"], true, ["ion_compiled", null])}${scriptRows("ion_compiled", ["two_or_more"], 3)}
     ${row(1, "Never reached Ion", "", "never_ion_compiled", null, false, [null, null])}
     ${row(2, "No template recorded", "", "never_ion_compiled", ["none"], false, ["never_ion_compiled", null])}
-    ${row(2, "Template recorded", "any dispatch is wasted", "never_ion_compiled", recorded, false, ["never_ion_compiled", null])}${leafHtml("never_ion_compiled", recorded, 3)}
+    ${row(2, "Template recorded", "any dispatch is wasted", "never_ion_compiled", recorded, false, ["never_ion_compiled", null])}${scriptRows("never_ion_compiled", recorded, 3)}
   </div>
-  <p class="small muted" style="margin:10px 0 0">Each percentage is of the row's parent; outcome percentages are of the scripts in the row above them. Colored bars are scripts, decided at ${esc(pointLabel(state.point))} by ${esc(state.sel === "oracle|*" ? "the oracle" : state.sel.replace("|", " over "))}. Function counts ignore the script filter. Templates are counted in any compilation context; a script is scored only against those in its own.</p>`;
+  <p class="small muted" style="margin:10px 0 0">A function reached Ion if any of its scripts was Ion-compiled; its other scripts, in other realms and processes, may never be. Below each template count the rows are scripts, split by whether that script was Ion-compiled. Each percentage is of the row above it. Colored bars are scripts, decided at ${esc(pointLabel(state.point))} by ${esc(state.sel === "oracle|*" ? "the oracle" : state.sel.replace("|", " over "))}. Function counts ignore the script filter. Templates are counted in any compilation context; a script is scored only against those in its own.</p>`;
 }
 
 const METRICS = [...OUTCOMES.map(o => [o[0], o[2], o[3]]), ["unseen_keys", "key never recorded", "--accent"], ["ties", "ties", "--o-tie"]];
