@@ -80,6 +80,13 @@ truncated to 511 bytes, so both sides are compared on that prefix.
 `max_process_start_skew_us` reports the disagreement between the profile's
 own wall-clock start and `process_start_us` as a check.
 
+Describing a snapshot for the trace runs on the main thread, inside Ion's
+compilation label, between a request's `ready_us` and `described_us`; it
+costs far more than building the snapshot (about 1.8 s per Speedometer
+launch). Samples in those intervals, on every request's thread, guest or
+not, are dropped before attribution and reported per thread as
+`description_dropped_ms`. The instrumentation still slows the run itself.
+
 A launch fails if a thread with guest Ion compilations is absent from the
 profile, or if its earliest sample is later than its earliest JitScript
 creation, which would mean the circular buffer overwrote the warmup.
@@ -106,8 +113,9 @@ Per instance that installed, with exclusions counted in instances
 - **Lower-tier time**: samples in the interpreter, Baseline Interpreter or
   Baseline before what it installed linked, by tier and by phase:
   - `feedback`: until the last IC stub attached. Warp needs this feedback,
-    so hints cannot remove it; only a template dispatched at the first entry
-    can.
+    so hints cannot skip it; only a template dispatched at the first entry
+    can. Hints still shorten it, because eager Baseline compilation moves it
+    out of the Baseline Interpreter.
   - `settled`: from there to the instance's first Ion request. Hints
     shorten it, since they set the threshold to the warm-up count at the
     last IC stub plus 10 (at least 210 with pretenured allocation sites).
@@ -126,6 +134,20 @@ that never install, or that a template does not serve, costs nothing. 0-7
 measures how often predictors dispatch correctly at the first entry, and how
 early wrong dispatches are rejected; joining its per-instance outcomes to
 this time needs one capture with both instrumentations.
+
+Every metric is reported over the whole inference run (`run`) and, when the
+profile has Speedometer's per-step `-sync` and `-async` measures, within
+those windows only (`measured`), which is the time Speedometer scores.
+`measured_ms` is the union of the windows on each thread and
+`measured_description_ms` the dropped description samples inside them; the
+measured time of the work itself is their difference. `by_function` sums
+instances per function key, with its label and served instance count, so
+that iterations aggregate the same function.
+
+What hints save over the whole workload is larger than what they save in
+the warmup of instances that install: eager Baseline compilation also
+removes Baseline Interpreter time of functions that never reach Ion. Both
+come from comparing the two variants' `thread_tiers` and `attributed_lower`.
 
 Also reported: lower-tier and Ion samples after the first link (invalidation
 churn and lazy entry, never attributed), Ion samples before it
