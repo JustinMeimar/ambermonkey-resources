@@ -24,6 +24,9 @@ PROFILER = {
     'MOZ_PROFILER_STARTUP_INTERVAL': '1',
     'MOZ_PROFILER_STARTUP_ENTRIES': '1GiB',
 }
+# Gathers the profile from live processes at the end of the workload.
+GATHER = Path(__file__).resolve().parent / 'gather_profile.cjs'
+GATHER_TIMEOUT_MS = 1_200_000
 WORKLOADS = ('speedometer3', 'jetstream3', *navbench_routes.routes())
 # Each workload runs as shipped, with JIT hints, and as a control without them.
 HINTS_OFF = '-hints-off'
@@ -42,15 +45,19 @@ def launch_directory(directory, launch):
 
 
 def command(variant, plan, directory):
-    extra = {**PROFILER, 'MOZ_PROFILER_SHUTDOWN': str(directory / 'profile.json'),
+    extra = {**PROFILER, 'ION_WARMUP_PROFILE': str(directory / 'profile.json'),
              'MOZ_HEADLESS': '1'}
-    return capture.browser_command(workload(variant), plan, directory, LOG, extra,
-                                   prefs(variant))
+    invocation = capture.browser_command(workload(variant), plan, directory, LOG, extra,
+                                         prefs(variant))
+    if plan:
+        return [*invocation, '--postScript', str(GATHER)]
+    return [*invocation, '--browsertime-arg', f'postScript={GATHER}',
+            '--browsertime-arg', f'timeouts.script={GATHER_TIMEOUT_MS}']
 
 
 def check_coverage(warmup, records, profile):
     if not profile.exists():
-        raise ValueError(f'no shutdown profile at {profile}')
+        raise ValueError(f'no gathered profile at {profile}')
     valid = [r for r in records if r['key_valid']]
     result = warmup.warmup(valid, warmup.read_profile(profile), {})
     return {'profiled_threads': len(result['threads']),
@@ -84,11 +91,11 @@ def main():
     metadata = {
         'variant': args.variant, 'directory': str(directory),
         'workload': plan, 'commands': commands, 'profiler': PROFILER, 'prefs': prefs(args.variant),
-        **capture.provenance(directory, capture.LIBXUL, ANALYZERS, __file__),
+        **capture.provenance(directory, capture.LIBXUL, [*ANALYZERS, GATHER], __file__),
         'started_ns': time.time_ns(),
     }
     (directory / 'manifest.json').write_text(json.dumps(metadata, indent=2) + '\n')
-    env = capture.environment(plan, drop=(*PROFILER, 'MOZ_PROFILER_SHUTDOWN'))
+    env = capture.environment(plan, drop=(*PROFILER, 'ION_WARMUP_PROFILE'))
     coverage = {}
     for launch, invocation in commands.items():
         capture_dir = launch_directory(directory, launch)

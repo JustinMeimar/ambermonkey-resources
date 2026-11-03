@@ -40,8 +40,14 @@ observations are not readable by the current analyzer; tag
 `fossil/0-6-ion-warmup` pins the build that produced them.
 
 Every launch runs the Gecko profiler from startup (`js,cpu` features, 1 ms
-interval, main and worker threads, 1 GiB buffer per process) and writes a
-shutdown profile to `launch-N/profile.json`. Each sampled JS frame carries
+interval, main and worker threads, 1 GiB buffer per process). When the
+workload finishes, a browsertime post-script (`gather_profile.cjs`) pauses
+the profiler and gathers every live process's profile into
+`launch-N/profile.json` before the browser shuts down. Live gathering moves
+child profiles through shared memory; a shutdown profile would send each
+child's profile as one IPC message, and Firefox silently drops one larger
+than 256 MiB, as the busiest content process of a Speedometer run is. Each
+sampled JS frame carries
 its tier: C++ interpreter, Baseline Interpreter, Baseline or Ion. The
 recording run is profiled too, because a template's compilation context
 includes whether profiler instrumentation was compiled in.
