@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Attribute sampled lower-tier execution to what each instance of the inference
-run installed, by how the templates recorded for it relate to what it installed."""
-from collections import defaultdict
+"""Lower-tier execution of what each instance of the inference run installed,
+in warm-up counts, by how the templates recorded for it relate to what it
+installed."""
 import json
 from pathlib import Path
 import sys
@@ -15,7 +15,6 @@ warmup = record.capture.load(record.ANALYZERS[-1])
 # Recording runs and the inference run, by launch number.
 EXPERIMENTS = {'record 1, infer 2': ([1], 2)}
 ONLINE = ('runtime', 'process', 'run')
-SPEEDUPS = (3, 10)
 
 
 def guest(directory, n):
@@ -25,36 +24,25 @@ def guest(directory, n):
     return [r for r in records if r['key_valid']], sum(not r['key_valid'] for r in records)
 
 
-def total(parts):
-    result = defaultdict(float)
-    for part in parts:
-        for key, value in part.items():
-            result[key] += value
-    return dict(result)
-
-
-def lower(instance):
-    return total(instance['lower'][tier] for tier in warmup.LOWER_TIERS)
-
-
 def breakdown(chosen):
     return {
         'instances': len(chosen),
-        'lower': total(lower(i) for i in chosen),
-        'tiers': {tier: total(i['lower'][tier] for i in chosen)
-                  for tier in warmup.LOWER_TIERS},
-        'phases': {phase: total(i['phases'][phase] for i in chosen)
+        'lower': sum(i['lower'] for i in chosen),
+        'phases': {phase: sum(i['phases'][phase] for i in chosen)
                    for phase in warmup.PHASES},
     }
 
 
-# Ion speeds up only the JS itself; native callees run the same either way.
+# A served instance dispatched at its first entry elides all of its lower-tier
+# execution; one dispatched once its feedback settled elides the rest.
 def by_class(instances, pool):
     result = {c: breakdown([i for i in instances if i['classes'][pool] == c])
               for c in recurrence.CLASSES}
-    served = result['served']['lower'].get('js_code_ms', 0)
-    result['scaled_served_js_code_ms'] = {f'speedup_{s}': served * (1 - 1 / s)
-                                          for s in SPEEDUPS}
+    served = result['served']
+    result['elided'] = {
+        'at_first_entry': served['lower'],
+        'after_feedback': served['phases']['settled'] + served['phases']['compiling'],
+    }
     return result
 
 
@@ -73,25 +61,17 @@ def main():
         pools[f'online ({scope})'] = recurrence.classify(installs, scope=scope)
     default = max(r['ion_threshold'] for r in inference)
     hinted = sum(r['ion_threshold'] != default for r in inference)
-    threads = warmup.read_profile(record.launch_directory(directory, inferred) / 'profile.json')
-    result = warmup.warmup(inference, threads, pools)
+    result = warmup.warmup(inference, pools)
     instances = result['functions']
-    tiers = defaultdict(list)
-    for thread in result['threads'].values():
-        for tier, totals in thread['tiers'].items():
-            tiers[tier].append(totals)
     metrics = {
         'instances': len(instances),
         'invalid_template_requests': invalid,
         'ion_threshold': default,
         'hinted_threshold_requests': hinted,
         'excluded_instances': result['excluded'],
-        'max_process_start_skew_us': result['max_process_start_skew_us'],
-        'thread_tiers': {tier: total(parts) for tier, parts in tiers.items()},
-        'no_realm_js_ms': sum(t['no_realm_js_ms'] for t in result['threads'].values()),
-        'attributed_lower': total(lower(i) for i in instances),
-        'inlined_in_ion': total(i['inlined_in_ion'] for i in instances),
-        'after_install_lower': total(i['after_install']['lower'] for i in instances),
+        'instances_with_requests_on_earlier_jit_scripts':
+            sum(bool(i['requests_on_earlier_jit_scripts']) for i in instances),
+        'lower': breakdown(instances),
         'pools': {pool: by_class(instances, pool) for pool in pools},
         # Hints lower an instance's Ion threshold below the default.
         'by_threshold': {

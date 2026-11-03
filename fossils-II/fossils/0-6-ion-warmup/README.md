@@ -3,7 +3,7 @@
 `0-5-ion-templates` measures the backend work of what each instance
 installed. A template dispatched at an instance's first entry, before
 Baseline gathers feedback, could also remove its lower-tier execution before
-Ion installs. This experiment records that time. The terms are those of
+Ion installs. This experiment counts that execution. The terms are those of
 `0-7-ion-context-prediction`: an instance is one script (its process, realm,
 ScriptSource id and extent in that source), named across runs by its
 function key; what it installed is the template of its first installed
@@ -25,80 +25,59 @@ python3 fossils/0-6-ion-warmup/record.py headline-hop --dry-run
 
 ## Capture
 
-IONREC `request` events carry the root script's profiler `label`, the
-requesting thread's `tid`, the realm's profiler ID (`realm`), whether the
-compilation is `osr`, the `warm_up_count` at request, `process_start_us`
-(process creation on the trace's wall-anchored clock), and two milestones of
-the script's current JitScript: `jit_script_us`, when it was created (entry
-to the Baseline Interpreter), and `baseline_linked_us`, when Baseline code
-first linked. This branch adds `last_ic_stub_us`, the latest IC stub
+IONREC `request` events carry the requesting thread's `tid`, the realm's
+profiler ID (`realm`), whether the compilation is `osr`, the `warm_up_count`
+at request, and two milestones of the script's current JitScript:
+`jit_script_us`, when it was created, and `baseline_linked_us`, when Baseline
+code first linked. This branch adds `last_ic_stub_us`, the latest IC stub
 attachment credited to the script before the request (inlined ICs count for
 their root), with `warm_up_count_at_last_ic_stub` beside it, the point JIT
 hints key their threshold on, and `ion_threshold`, the script's Ion
-threshold at request. Milestones are zero when unrecorded. Earlier
-observations are not readable by the current analyzer; tag
-`fossil/0-6-ion-warmup` pins the build that produced them.
+threshold at request. Milestones are zero when unrecorded.
 
-Every launch runs the Gecko profiler from startup (`js,cpu` features, 1 ms
-interval, main and worker threads, 1 GiB buffer per process) and writes a
-shutdown profile to `launch-N/profile.json`. Each sampled JS frame carries
-its tier: C++ interpreter, Baseline Interpreter, Baseline or Ion. The
-recording run is profiled too, because a template's compilation context
-includes whether profiler instrumentation was compiled in.
+The warm-up count is reset by discarding GCs, caught exceptions and
+executable memory pressure, so it is not a measure of execution. Each
+JitScript also keeps the counts its resets dropped, and the trace carries the
+warm-up total, count plus dropped counts, at the request (`warm_up_total`),
+at the last IC stub attachment (`warm_up_total_at_last_ic_stub`) and, on
+`finish` events, at link (`warm_up_total_at_link`). Warm-up counts are
+function entries and loop iterations in the C++ interpreter, the Baseline
+Interpreter and Baseline; Ion code never counts. Earlier observations are
+not readable by the current analyzer; tag `fossil/0-6-ion-warmup` pins the
+build that produced them.
 
-Every variant runs headless (`MOZ_HEADLESS=1`), routes included, unlike 0-5.
-Live sites may treat a headless browser differently (consent screens, bot
-checks); a launch still fails if any visit is missing or reports an error.
+No launch is profiled, as in 0-5 and 0-7. Every variant runs headless
+(`MOZ_HEADLESS=1`), routes included, unlike 0-5. Live sites may treat a
+headless browser differently (consent screens, bot checks); a launch still
+fails if any visit is missing or reports an error, or if any record breaks
+the order of the warm-up totals.
 
 Each workload has two variants. `<workload>` runs as shipped, with JIT
 hints, like 0-5 and 0-7, so the warmup that remains is measured against what
 ships. `<workload>-hints-off` runs with `javascript.options.jithints` off as a
 control, so every script waits for the default Ion threshold. What hints
-save is the difference between the two variants' lower-tier time, not a
+save is the difference between the two variants' lower-tier counts, not a
 phase of either. `hinted_threshold_requests` counts requests whose Ion
 threshold hints lowered below the default (zero in the control), and
 `by_threshold` splits every pool by whether the instance's threshold was
 lowered. That is not 0-7's hinted bit, which is whether Baseline code
 existed before the instance's first call, though JIT hints cause both.
 
-Samples carry only a label and a realm, so instances are joined to them by
-`(pid, tid, realm, label)`, and instances sharing that key are excluded
-(`shared_label`). Profile frames carry the realm's profiler ID as their
-inner window ID, so instances of one source in several realms on a thread
-(Speedometer loads each suite into a fresh iframe, ten times) are attributed
-separately. JS samples without a realm ID are reported as `no_realm_js_ms`
-and not attributed. Sample times are relative to process creation, the same
-instant as `process_start_us`, so trace milestones map onto the sample
-timeline without a clock margin. The interpreter's frame labels are
-truncated to 511 bytes, so both sides are compared on that prefix.
-`max_process_start_skew_us` reports the disagreement between the profile's
-own wall-clock start and `process_start_us` as a check.
-
-A launch fails if a thread with guest Ion compilations is absent from the
-profile, or if its earliest sample is later than its earliest JitScript
-creation, which would mean the circular buffer overwrote the warmup.
-
 ## Measurement definitions
 
 Classification lives in `$FIREFOX_ROOT/js/src/jit/ion_recurrence.py`
-(`installed`, `classify`) and attribution in `ion_recurrence_warmup.py`
-(`read_profile`, `warmup`); `analyze.py` only aggregates. A sample is
-attributed to the innermost JS frame on its stack, and split by what ran
-below that frame: the JS itself (`js_code`), main-thread Baseline or Ion
-compilation (`jit_compiler`, from the profiler's compilation labels), or any
-other categorized native frame (`native_calls`, mostly DOM). Each sample
-weighs one interval; `cpu_ms` instead weighs it by the thread CPU time since
-the previous sample.
+(`installed`, `classify`) and the phase split in `ion_recurrence_warmup.py`
+(`warmup`); `analyze.py` only aggregates.
 
-Per instance that installed, with exclusions counted in instances
-(`never_installed`, `no_label`, `no_realm`, `shared_label`):
+Per instance that installed, with instances that never installed counted as
+`never_installed`:
 
 - **Class**, per set of recorded templates, as in 0-5: `served`,
   `not_served`, `other_context` or `no_template`. The sets are
   `record 1, infer 2` and the inference run replayed online
   (`online (runtime)`, `online (process)`, `online (run)`).
-- **Lower-tier time**: samples in the interpreter, Baseline Interpreter or
-  Baseline before what it installed linked, by tier and by phase:
+- **Lower-tier count** (`lower`): the warm-up total at the link of what it
+  installed, split by phase:
   - `feedback`: until the last IC stub attached. Warp needs this feedback,
     so hints cannot remove it; only a template dispatched at the first entry
     can.
@@ -108,37 +87,35 @@ Per instance that installed, with exclusions counted in instances
   - `compiling`: first request to link, including the wait for lazy
     linking. Templates remove the backend; hints do not.
 
-  An instance without IC stub attachments has no `feedback` phase.
-- **Scaled**: `js_code` time of `served` instances times `1 - 1/s` for an
-  assumed Ion speedup `s` of 3 and 10, since with a template the function
-  still executes, in Ion. Native callees run the same either way and are not
-  scaled.
+  An instance without IC stub attachments has no `feedback` phase. Phase
+  boundaries are taken in order, so an IC stub attached after the first
+  request moves that execution into `settled`.
+
+Elided warm-up (`elided`, per pool) is what a served instance would not
+execute in lower tiers: everything with a template dispatched at its first
+entry (`at_first_entry`), or `settled` and `compiling` with one dispatched
+once its feedback settled (`after_feedback`). These are the template
+scenarios of the Speedometer Ion warmup report, in warm-up counts. What JIT
+hints elide is the difference in lower-tier counts between `<workload>` and
+`<workload>-hints-off`, measured rather than derived from the timeline.
 
 `served` is the oracle's bound: it assumes every dispatch to a served
 instance is correct and costs nothing, and that dispatching to instances
 that never install, or that a template does not serve, costs nothing. 0-7
 measures how often predictors dispatch correctly at the first entry, and how
-early wrong dispatches are rejected; joining its per-instance outcomes to
-this time needs one capture with both instrumentations.
+early wrong dispatches are rejected.
 
-Also reported: lower-tier and Ion samples after the first link (invalidation
-churn and lazy entry, never attributed), Ion samples before it
-(`inlined_in_ion`: the function inlined into an already compiled caller),
-and every thread's samples by tier as context.
-
-To stay conservative:
-
-- Lower-tier time of an inlined callee is never attributed to its caller's
-  template. It counts only if the callee installed its own compilation.
-- Instances that never install are excluded: there would be no template to
-  serve them.
+To stay conservative, instances that never install are excluded: there would
+be no template to serve them.
 
 ## Caveats
 
-The profiler adds overhead to every launch, and its instrumentation is
-compiled into every Ion and Baseline body, so absolute times are inflated
-relative to unprofiled runs. A 1 ms interval is coarse per instance and
-meaningful only in aggregate. Samples landing between a successful Ion link
-and the first entry into Ion code fall under `after_install`.
-`jit_script_us` describes the current JitScript, so a script whose
-JitScript was discarded and recreated reports the later creation.
+Counts are not time: one loop iteration of a small body counts as much as
+one of a large body, and native callees such as DOM calls are not counted.
+A total belongs to one JitScript. It starts at the count the JitScript was
+created with, and executions on a released JitScript are lost; the first
+request is the earliest on the JitScript of what the instance installed,
+and `instances_with_requests_on_earlier_jit_scripts` counts instances where
+earlier requests were on a released one. Executions of a callee under a
+caller's trial-inlined ICScript count toward that ICScript, not the callee's
+total, and end when the caller installs.

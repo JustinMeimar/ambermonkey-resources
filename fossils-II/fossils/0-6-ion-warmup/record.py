@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Capture profiled, independent browser launches for the warmup of what
-instances installed."""
+"""Capture independent browser launches for the warmup of what instances
+installed."""
 import argparse
 import json
 from pathlib import Path
@@ -16,14 +16,6 @@ ANALYZERS = [capture.ROOT / 'js/src/jit' / name
              for name in ('ion_recurrence.py', 'ion_recurrence_warmup.py')]
 LOG = 'ionRecurrence:3'
 LAUNCHES = 2
-# Template contexts include profiler instrumentation, so every launch is profiled alike.
-PROFILER = {
-    'MOZ_PROFILER_STARTUP': '1',
-    'MOZ_PROFILER_STARTUP_FEATURES': 'js,cpu',
-    'MOZ_PROFILER_STARTUP_FILTERS': 'GeckoMain,DOM Worker',
-    'MOZ_PROFILER_STARTUP_INTERVAL': '1',
-    'MOZ_PROFILER_STARTUP_ENTRIES': '1GiB',
-}
 WORKLOADS = ('speedometer3', 'jetstream3', *navbench_routes.routes())
 # Each workload runs as shipped, with JIT hints, and as a control without them.
 HINTS_OFF = '-hints-off'
@@ -42,21 +34,8 @@ def launch_directory(directory, launch):
 
 
 def command(variant, plan, directory):
-    extra = {**PROFILER, 'MOZ_PROFILER_SHUTDOWN': str(directory / 'profile.json'),
-             'MOZ_HEADLESS': '1'}
-    return capture.browser_command(workload(variant), plan, directory, LOG, extra,
-                                   prefs(variant))
-
-
-def check_coverage(warmup, records, profile):
-    if not profile.exists():
-        raise ValueError(f'no shutdown profile at {profile}')
-    valid = [r for r in records if r['key_valid']]
-    result = warmup.warmup(valid, warmup.read_profile(profile), {})
-    return {'profiled_threads': len(result['threads']),
-            'attributed_instances': len(result['functions']),
-            'excluded': result['excluded'],
-            'max_process_start_skew_us': result['max_process_start_skew_us']}
+    return capture.browser_command(workload(variant), plan, directory, LOG,
+                                   {'MOZ_HEADLESS': '1'}, prefs(variant))
 
 
 def main():
@@ -75,21 +54,20 @@ def main():
     if not capture.contains(capture.LIBXUL, b'IONREC {"schema":%d,"event":"template"' % schema):
         sys.exit(f'Rebuild the release browser from {BRANCH} '
                  f'(schema {schema} Ion recurrence logging).')
-    if not capture.contains(capture.LIBXUL, b'last_ic_stub_us'):
-        sys.exit(f'libxul.so lacks last IC stub fields; rebuild from {BRANCH}.')
+    if not capture.contains(capture.LIBXUL, b'warm_up_total_at_link'):
+        sys.exit(f'libxul.so lacks warm-up totals; rebuild from {BRANCH}.')
     if not ANALYZERS[-1].exists():
         sys.exit(f'{ANALYZERS[-1]} is missing; check out {BRANCH}.')
     replay, warmup = (capture.load(path) for path in ANALYZERS)
     directory.mkdir(parents=True)
     metadata = {
         'variant': args.variant, 'directory': str(directory),
-        'workload': plan, 'commands': commands, 'profiler': PROFILER, 'prefs': prefs(args.variant),
+        'workload': plan, 'commands': commands, 'prefs': prefs(args.variant),
         **capture.provenance(directory, capture.LIBXUL, ANALYZERS, __file__),
         'started_ns': time.time_ns(),
     }
     (directory / 'manifest.json').write_text(json.dumps(metadata, indent=2) + '\n')
-    env = capture.environment(plan, drop=(*PROFILER, 'MOZ_PROFILER_SHUTDOWN'))
-    coverage = {}
+    env = capture.environment(plan)
     for launch, invocation in commands.items():
         capture_dir = launch_directory(directory, launch)
         error = capture.run_browser(invocation, capture_dir, env, plan, prefs(args.variant))
@@ -100,12 +78,12 @@ def main():
         if not replay.installed(guest):
             sys.exit(f'launch {launch}: no guest instance installed a valid template')
         try:
-            coverage[launch] = check_coverage(warmup, guest, capture_dir / 'profile.json')
-        except (OSError, KeyError, ValueError) as error:
+            warmup.warmup(guest, {})
+        except (KeyError, ValueError) as error:
             sys.exit(f'launch {launch}: {error}')
     if capture.digest(capture.LIBXUL) != metadata['binary_sha256']:
         sys.exit('Browser changed during capture; discard this observation.')
-    result = {**metadata, 'profile_coverage': coverage, 'completed_ns': time.time_ns()}
+    result = {**metadata, 'completed_ns': time.time_ns()}
     (directory / 'report.json').write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps(result))
 
