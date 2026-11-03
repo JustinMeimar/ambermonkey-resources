@@ -98,6 +98,8 @@ button.more { font: 500 12px var(--font-ui); border: 1px solid var(--line-strong
 .empty { color: var(--muted); font-style: italic; }
 svg text { fill: var(--muted); font-family: var(--font-data); font-size: 10px; }
 .tree { display: grid; gap: 4px; }
+.stale { margin: 0; padding: 10px 14px; border: 1px solid var(--o-f); border-radius: 8px; background: color-mix(in srgb, var(--o-f) 14%, var(--panel)); font-size: 13px; }
+.seg button:disabled { opacity: .45; cursor: not-allowed; }
 .tnode { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
 .tnode .tl { font-weight: 600; font-size: 13px; }
 .tnode .tl small { font-weight: 400; color: var(--muted); margin-left: 6px; }
@@ -131,6 +133,7 @@ svg text { fill: var(--muted); font-family: var(--font-data); font-size: 10px; }
 </div></header>
 
 <main><div class="wrap">
+  <p id="stale" class="stale" hidden></p>
   <section class="band" id="run">
     <h2>Where prediction applies</h2>
     <p class="lede">The inference run's functions, narrowed by whether they reached Ion and how many templates the recording run left for them. Below the template counts the unit changes from functions to scripts: each script is decided once, at the selected decision point, by the selected predictor.</p>
@@ -251,7 +254,11 @@ function renderControls() {
   $("#points").innerHTML = ps.map(p => `<button type="button" aria-pressed="${p === state.point}" data-point="${esc(p)}">${esc(pointLabel(p))}</button>`).join("");
   $("#group").value = state.group;
   if (!kinds()[state.kind]) state.kind = "guest";
-  for (const b of document.querySelectorAll("#kinds button")) { b.setAttribute("aria-pressed", b.dataset.kind === state.kind); b.disabled = !kinds()[b.dataset.kind]; }
+  for (const b of document.querySelectorAll("#kinds button")) { b.setAttribute("aria-pressed", b.dataset.kind === state.kind); b.disabled = !kinds()[b.dataset.kind];
+    b.title = b.disabled ? `${state.data.variant} has no ${b.textContent} analysis; it was scored before self-hosted scripts were` : ""; }
+  const old = !exp().population;
+  $("#stale").hidden = !old;
+  $("#stale").textContent = old ? `${state.data.variant} shows an older analysis: guest scripts only, and no narrowing tree. Its traces were deleted, so it needs a new capture to fill both. media-pinball and workspace-shuffle have the current analysis.` : "";
 }
 
 function renderRun() {
@@ -598,8 +605,10 @@ function showError(err) { $("#run-body").innerHTML = `<p class="empty">Could not
   try {
     const idx = await (await fetch("data/index.json")).json();
     state.variants = idx.variants;
+    state.stale = idx.stale || [];
     const saved = store.get("workload");
-    await loadVariant(state.variants.includes(saved) ? saved : state.variants[0]);
+    const current = state.variants.filter(v => !state.stale.includes(v));
+    await loadVariant(current.includes(saved) ? saved : (current[0] || state.variants[0]));
   } catch (err) { showError(err); }
 })();
 </script>

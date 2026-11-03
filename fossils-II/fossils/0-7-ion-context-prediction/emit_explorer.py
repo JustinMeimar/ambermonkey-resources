@@ -33,7 +33,10 @@ def main():
         payload = {'variant': variant, 'experiments': unwrap(analysis)}
         (data / f'{variant}.json').write_text(json.dumps(payload, separators=(',', ':')))
     variants = sorted(p.stem for p in data.glob('*.json') if p.stem != 'index')
-    (data / 'index.json').write_text(json.dumps({'variants': variants}))
+    # Data files from analyses that predate the narrowing counts.
+    stale = [v for v in variants
+             if '"population"' not in (data / f'{v}.json').read_text()]
+    (data / 'index.json').write_text(json.dumps({'variants': variants, 'stale': stale}))
     shutil.copy(PAGE, output / 'index.html')
 
 
