@@ -141,8 +141,9 @@ those windows only (`measured`), which is the time Speedometer scores.
 `measured_ms` is the union of the windows on each thread and
 `measured_description_ms` the dropped description samples inside them; the
 measured time of the work itself is their difference. `by_function` sums
-instances per function key, with its label and served instance count, so
-that iterations aggregate the same function.
+instances per function key, with its served instance count, so that
+iterations aggregate the same function. A key can name identical source in
+several bundles, so it carries no label.
 
 What hints save over the whole workload is larger than what they save in
 the warmup of instances that install: eager Baseline compilation also

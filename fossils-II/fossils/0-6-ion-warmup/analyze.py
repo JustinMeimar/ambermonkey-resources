@@ -65,13 +65,13 @@ def by_class(instances, pool):
     return result
 
 
-# Keyed by function so that iterations aggregate the same function.
+# Keyed by function so that iterations aggregate the same function. A function
+# key is source identity, so one key can carry several labels; none is kept.
 def by_function(instances, pool):
     groups = defaultdict(list)
     for i in instances:
         groups[i['function']].append(i)
-    return {function: {'label': chosen[0]['label'],
-                       'served': sum(i['classes'][pool] == 'served' for i in chosen),
+    return {function: {'served': sum(i['classes'][pool] == 'served' for i in chosen),
                        **breakdown(chosen)}
             for function, chosen in groups.items()}
 
