@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Score context descriptors: record templates in some runs and infer in another,
-or record and infer online within one browsing session."""
+"""Score context descriptors, for guest and self-hosted scripts: record templates
+in some runs and infer in another, or record and infer online within one
+browsing session."""
 import json
 from pathlib import Path
 import sys
@@ -21,12 +22,20 @@ def main():
     directory = Path(report['directory'])
     context = record.capture.load(record.ANALYZERS[-1])
     predictors = context.load_predictors(PREDICTORS if PREDICTORS.exists() else None)
-    runs = {n: context.Run(sorted(record.launch_directory(directory, n).glob('trace*.moz_log')))
-            for n in range(1, record.launches(report['variant']) + 1)}
+
+    def run(n, kind):
+        return context.Run(sorted(record.launch_directory(directory, n).glob('trace*.moz_log')),
+                           kind)
+
+    # Guest and self-hosted scripts are scored separately, one kind at a
+    # time, so that only one kind's runs are held at once.
     if report['variant'] in record.BROWSE:
-        print(json.dumps({'online': context.evaluate_online(runs[1], predictors)}, indent=2))
+        print(json.dumps({'online': {kind: context.evaluate_online(run(1, kind), predictors)
+                                     for kind in context.KINDS_OF_SCRIPT}}, indent=2))
         return
-    print(json.dumps({name: context.evaluate([runs[n] for n in recorded], runs[inferred], predictors)
+    print(json.dumps({name: {kind: context.evaluate([run(n, kind) for n in recorded],
+                                                    run(inferred, kind), predictors)
+                             for kind in context.KINDS_OF_SCRIPT}
                       for name, (recorded, inferred) in EXPERIMENTS.items()}, indent=2))
 
 

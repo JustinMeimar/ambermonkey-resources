@@ -1,18 +1,22 @@
 # Ion context prediction experiment
 
-Searches the context of a function's first call, before it has any feedback,
-for signal that selects among the Ion templates recorded for it. At that call
-a predictor either dispatches one of the recorded templates or defers. An
-instance is one script: its process, realm, ScriptSource id and extent in that
-source. It is named across runs by its source fingerprint; what it installed
-is the template of its first installed root compilation, or none.
+Searches the context of a script's first call, before it has any feedback,
+for signal that selects among the Ion templates recorded for its function. At
+that call a predictor either dispatches one of the recorded templates or
+defers. A function is named across runs by its function key, a fingerprint of
+its source text (self-hosted functions: build ID and source extent). A script
+is one JSScript: the function in one realm of one process, identified by
+process, realm, ScriptSource id and extent. A script is Ion-compiled when an
+Ion compilation is linked to it; the template it is scored against is that of
+its first linked root compilation with a valid template. Guest and
+self-hosted scripts are scored separately; system-realm scripts are not.
 Design notes: `~/spidermonkey/notes/10_30_2026_context_prediction_design.md`
 and `11_01_2026_predictive_context_design.md`.
 
-Captures use the release shell from `justin/ion-recurrence/0-7-predictive-signal`,
-which logs `IONCTX` entries, IC changes and request profiles (schema 8) beside `IONREC` compilations (schema
+Captures use the release shell or browser from `justin/ion-recurrence/0-7-predictive-signal`,
+which logs `IONCTX` entries, IC changes and profiles at the start of Ion compilation (schema 8) beside `IONREC` compilations (schema
 11). Each observation runs two independent launches of the same workload with
-different seeds, and one experiment is scored: `record 1, infer 2` records
+different seeds (shell) or fresh profiles (browser), and one experiment is scored: `record 1, infer 2` records
 templates in run 1 and infers them in run 2.
 
 ```sh
@@ -26,7 +30,7 @@ python3 fossils/0-7-ion-context-prediction/record.py call-context --dry-run
 `survey.py [VARIANT...]` captures and analyzes browser variants one at a
 time, every nav-bench route by default: after each capture it analyzes the
 new record, keeps the output as `analysis.json` beside it, prints each
-policy's outcome range over descriptors at the first entry, and rewrites the
+policy's outcome range over descriptors at the first call, and rewrites the
 explorer (`emit_explorer.py`, the page `explorer.html`) under the project's
 artifact directory from the newest analysis of every variant. `--no-bury`
 analyzes each variant's newest record instead of capturing.
@@ -58,9 +62,9 @@ see live content, so launches do not execute identical code.
 `browse` is one headed browser session with a fresh profile, browsed by hand
 until the browser is closed; `browse-1m` is the same session, stopped after
 60 seconds. There are no separate recording and inference
-runs: the session is replayed in time order, each function that installs is
-predicted at its first call from the templates installed before it, and its own
-template is recorded when it installs. Instances that never install are
+runs: the session is replayed in time order, each script is
+predicted at its first call from the templates linked before it, and its own
+template is recorded when its Ion code is linked. Scripts never Ion-compiled are
 scored but never recorded, since that is only known when the session ends.
 
 ## Templates
@@ -75,8 +79,8 @@ ops and field types, and a hash per part (the stub's code, each field, a
 script's bailout flags or OSR pc, and so on). References inside a site bind by a
 site-local ordinal and their structure, so the template does not depend on the
 realm or process it was compiled in. A recorded template is correct for an
-instance when it serves the template the instance installed: equal function
-and context, and feedback that is a subset of the installed template's.
+script when it serves the template of the script's first Ion compilation:
+equal function and context, and feedback that is a subset of that template's.
 
 ## Records
 
@@ -139,25 +143,29 @@ its entered count. The engine logs only changes, never chosen moments:
 Both are skipped (`skipped: gc`) while an incremental GC is in progress,
 since stubs hold weak pointers.
 
-Only an instance's earliest entry
-context is scored, and only if it is a first run (warm-up count zero, no
-resets); otherwise it may postdate the instance's own install.
+Only a script's earliest entry context is scored, as its first call, and
+only if it is one (warm-up count zero, no resets); otherwise it may postdate
+the script's own Ion compilation.
 
 ## Output
 
 For each experiment:
 
 - `checks`, per recording run and for the inference run: a ledger giving every
-  request, entry, profile and instance exactly one disposition (reading fails unless
-  each sums to what was read), OSR first installs, first entries per instance
-  (more than one means two scripts share an instance key), the hook of each
-  earliest entry, the warm-up count at each instance's earliest entry,
+  Ion compilation, entry, profile and script exactly one disposition (reading fails unless
+  each sums to what was read), OSR first Ion compilations, first calls per script
+  (more than one means two scripts share a script key), the hook of each
+  earliest entry, the warm-up count at each script's earliest entry,
   the immediate caller's tier (`none` for an empty stack), and truncated
   stacks. Profiles per point, profiles logged after their
-  instance's install, and whether each install's own request profile admits
-  its template (`stubs` and `fields` levels; it should, except where Warp
+  script's Ion compilation, and whether each Ion compilation's own profile
+  admits its template (`stubs` and `fields` levels; it should, except where Warp
   folded stubs or the ICs changed between the profile and the snapshot).
-- `separation`, over the recording runs: installed instances of functions
+- `population`: the inference run's functions with a decided script, by
+  whether any of their scripts was Ion-compiled (`ion_compiled`,
+  `never_ion_compiled`) and by the templates recorded for them in any
+  context (`none`, `one`, `two_or_more`).
+- `separation`, over the recording runs: Ion-compiled scripts of functions
   with two or more templates, split by how their templates differ.
   `nested_feedback`: every pair is ordered by feedback inclusion, so only
   how much feedback was gathered before compiling differs.
@@ -165,8 +173,8 @@ For each experiment:
   contains the other. `different_context`: some pair differs in compilation
   context. First-call context can only select among templates whose
   feedback diverges. Each kind reports, per descriptor, the functions (and their
-  instances) in which each descriptor key maps to one template without the
-  descriptor being unique per instance. Per context field (a flattened path
+  scripts) in which each descriptor key maps to one template without the
+  descriptor being unique per script. Per context field (a flattened path
   such as `stack[0].tier`), the functions it separates the
   same way, for fields that separate at least one. This is in-sample: it says
   whether a disambiguating factor exists, not whether it recurs.
@@ -184,47 +192,52 @@ For each experiment:
   inlined depth, the most common details (category, op, stub kind, field) and
   the most common CacheIR op-sequence changes. `location_collisions` counts
   sites sharing a location and should be zero.
-- `decisions`: one row per decision point, policy, descriptor and group.
-  Groups split instances into `hinted`, a script Baseline-compiled before
-  its first run (its first entry's hook is `baseline`), which JIT hints
-  cause, and `unhinted`. The points are `entry`, `calls:k` for each k listed
-  in `predictors.calls` (powers of two; the defaults decide at 1, 8 and
-  64), and `request`. At `calls:k` the profile is the instance's ICs as its
-  own `ic` events before its k-th call's logged entry left them, and the
-  decision is made at that entry; at `request` it is the request profile.
-  Either way the instance is still described by its first entry. An
-  instance that never reached a point, reached a call point only after its
-  first Ion request, or reached `request` only after its own install, is
-  counted as `unreached`, and defers.
+- `decisions`: one row per decision point, policy, descriptor and group of
+  scripts. `group` is `hinted`, a script whose Baseline code existed before
+  its first call (its first entry's hook is `baseline`), which JIT hints
+  cause, or `unhinted`; `templates` is the number recorded for the function
+  in any context (`none`, `one`, `two_or_more`); `function` is whether any
+  of the function's scripts was Ion-compiled in the inference run. The
+  points are `first_call`, `baseline_call:k` for each k listed in
+  `predictors.calls` (powers of two; the defaults decide at 1, 8 and 64),
+  and `ion_compile`. At `baseline_call:k` the profile is the script's ICs as
+  its own `ic` events before its k-th call into Baseline code left them; at
+  `ion_compile` it is the profile logged when its Ion compilation started
+  (IONCTX hook `request`). Either way the script is still described by its
+  first call. A script that never reached a point, reached a Baseline call
+  point only after its first Ion compilation started, or reached
+  `ion_compile` only after its own Ion code was linked, is counted as
+  `unreached`, and defers.
 
-  T is the templates recorded for the instance's function in its
-  compilation context: its own install's, or for an instance that never
-  installed, the one context its process (else the run) compiled under.
-  A template in another context cannot be dispatched, so an empty T is no
-  decision: `uncovered` counts those instances by why, `no_template` for
-  the function, none in its context (`other_context`), or a context that is
-  not one (`unknown_context`).
+  T is the templates recorded for the script's function in its compilation
+  context: its own Ion compilation's, or for a script never Ion-compiled,
+  the one context its process (else the run) compiled under. A template in
+  another context cannot be dispatched, so an empty T is no decision:
+  `uncovered` counts those scripts by why, `no_template` for the function,
+  none in its context (`other_context`), or a context that is not one
+  (`unknown_context`).
 
-  Each row counts, for installed instances: `true_dispatch` (the template
-  serves the template the instance installed), `false_dispatch` (it does not), `false_deferral` (some
-  template in T would have served) and `true_deferral` (none would). For
-  instances that never installed: `never_installed_dispatch` and
-  `never_installed_deferral`. A dispatch to an instance that never got hot
-  is not counted as false; `never_installed_dispatch_warm_up` gives, by
-  power of two, the highest warm-up count each such instance reached, which
-  bounds how long its template would have run. Ties weight each choice
-  equally, so counts can be fractional; `ties` counts such decisions and
-  `unseen_keys` the decisions whose key was never recorded. Costs of each
-  outcome are left to whoever reads the table.
+  Each row counts, for Ion-compiled scripts: `true_dispatch` (the template
+  serves the script's first Ion compilation), `false_dispatch` (it does
+  not), `false_deferral` (some template in T would have served) and
+  `true_deferral` (none would). For scripts never Ion-compiled:
+  `never_ion_compiled_dispatch` and `never_ion_compiled_deferral`.
+  `never_ion_compiled_dispatch_warm_up` gives, by power of two, the highest
+  warm-up count each such script reached, which bounds how long its
+  template would have run. Ties weight each choice equally, so counts can
+  be fractional; `ties` counts such decisions and `unseen_keys` the
+  decisions whose key was never recorded. Costs of each outcome are left to
+  whoever reads the table.
 
 - `earliest_correct`: one row per policy, descriptor and group. Per
-  installed instance, the earliest decision point from which every point it
-  reached dispatched a template serving what it installed (ties count as the
-  fraction that serves); `never` if no such point. `warm_up_saved_sum` is,
-  per point, the sum over its mass of the instance's warm-up count at its own
-  Ion request minus its count at that point; divide by the mass for the
-  mean. The `request` point saves zero. `covered` counts installed instances
-  that had a template in T at some point they reached.
+  Ion-compiled script, the earliest decision point from which every point it
+  reached dispatched a template serving its first Ion compilation (ties
+  count as the fraction that serves); `never` if no such point.
+  `warm_up_saved_sum` is, per point, the sum over its mass of the script's
+  warm-up count when its Ion compilation started minus its count at that
+  point; divide by the mass for the mean. `ion_compile` saves zero.
+  `covered` counts Ion-compiled scripts that had a template in T at some
+  point they reached.
 
 `browse` reports the same, with decisions replayed online.
 
@@ -247,14 +260,14 @@ Policies:
   expectation of a uniform choice.
 - `last_successful` dispatches the template in T that served the newest
   installed template recorded for the key, preferring the longest unbroken
-  run of serving the newest ones. A template is proven by serving what an
-  instance installed, whichever template was dispatched to it, since that is
-  known once the instance installs. A key with no proven template falls back to its
+  run of serving the newest ones. A template is proven by serving a script's
+  first Ion compilation, whichever template was dispatched to it, since that is
+  known once the script's Ion code is linked. A key with no proven template falls back to its
   longest prefix with one, down to the function alone. With none,
   it rotates through T in recording order. It never defers.
 - `stable(n)` dispatches the newest installed template recorded for the key
   only when the n newest are one template, and defers otherwise.
-- `specific` matches the instance's IC profile against the
+- `specific` matches the script's IC profile against the
   templates recorded for its key by Warp's partial order: per op site of a
   template's outermost script, an IC not yet entered admits anything, a stub
   Warp would transpile (the newest, with no older stub entered since and no
@@ -265,7 +278,7 @@ Policies:
   outermost stubs, then the one with the most sites, and defers when none is
   admitted or there is no profile. A stub matches by its code (types), not
   its fields (shapes, callees).
-- `oracle` sees what the instance installed and dispatches a template in T that serves it if
+- `oracle` sees the script's first Ion compilation and dispatches a template in T that serves it if
   one exists, which bounds every predictor; it is scored once, under
   descriptor `*`.
 
@@ -274,5 +287,5 @@ with memory that also observes each recorded outcome.
 
 On Speedometer 3 (record launches 1 and 2, infer 3, first call),
 `last_successful` with `context(hint=1,tiers=8,callers=2)` comes
-closest to the oracle: the hint bit carries the unhinted instances, the
+closest to the oracle: the hint bit carries the scripts not hinted, the
 callers' tiers the hinted ones, and callers' function keys add little.

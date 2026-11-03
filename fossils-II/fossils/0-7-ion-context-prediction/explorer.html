@@ -97,6 +97,23 @@ details > summary { cursor: pointer; font-weight: 600; font-size: 13px; }
 button.more { font: 500 12px var(--font-ui); border: 1px solid var(--line-strong); background: var(--bg); color: var(--ink); border-radius: 6px; padding: 5px 10px; cursor: pointer; margin-top: 8px; }
 .empty { color: var(--muted); font-style: italic; }
 svg text { fill: var(--muted); font-family: var(--font-data); font-size: 10px; }
+.tree { display: grid; gap: 4px; }
+.tnode { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.tnode .tl { font-weight: 600; font-size: 13px; }
+.tnode .tl small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+.tnode .tc { font-family: var(--font-data); font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
+.tnode .tc b { color: var(--ink); font-weight: 500; }
+.tnode .tbar { grid-column: 1 / -1; height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; display: flex; }
+.tnode .tbar > div { min-width: 0; }
+.tnode.focus { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.tkids { display: grid; gap: 4px; margin-left: 14px; padding-left: 12px; border-left: 1px solid var(--line-strong); }
+.tunit { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); padding: 4px 0 2px; }
+.tleaves { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px; }
+.tleaf { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 4px 8px; border-radius: 5px; font-size: 12px; border: 1px solid var(--line); }
+.tleaf b { font-family: var(--font-data); font-weight: 500; }
+.terms { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 14px; font-size: 12px; margin: 0 0 14px; max-width: 110ch; }
+.terms dt { font-weight: 600; } .terms dd { margin: 0; color: var(--muted); }
+@media (max-width: 560px) { .terms { grid-template-columns: minmax(0, 1fr); } .terms dd { margin-bottom: 4px; } }
 @media (prefers-reduced-motion: no-preference) { .stack > div { transition: flex-basis .25s ease; } }
 </style>
 
@@ -105,22 +122,32 @@ svg text { fill: var(--muted); font-family: var(--font-data); font-size: 10px; }
   <div class="controls">
     <label class="ctl" for="workload">Workload <select id="workload"></select></label>
     <label class="ctl" for="experiment">Experiment <select id="experiment"></select></label>
-    <label class="ctl" for="group">Instances <select id="group">
-      <option value="all">all</option><option value="hinted">hinted</option><option value="unhinted">unhinted</option></select></label>
+    <span class="ctl">Functions</span><div class="seg" id="kinds" role="group" aria-label="Kind of function">
+      <button type="button" id="kind-guest" data-kind="guest" aria-pressed="true">guest</button><button type="button" id="kind-self_hosted" data-kind="self_hosted" aria-pressed="false">self-hosted</button></div>
+    <label class="ctl" for="group">Scripts <select id="group">
+      <option value="all">all</option><option value="hinted">JIT-hinted</option><option value="unhinted">not hinted</option></select></label>
     <span class="ctl">Decision point</span><div class="seg" id="points" role="group" aria-label="Decision point"></div>
   </div>
 </div></header>
 
 <main><div class="wrap">
   <section class="band" id="run">
-    <h2>Inference run at this decision point</h2>
-    <p class="lede">Every instance decided at its first entry context, as the oracle scores it: whether a template recorded for its function, in its compilation context, serves its first installed compilation. Uncovered instances had no template to choose from and are not scored.</p>
+    <h2>Where prediction applies</h2>
+    <p class="lede">The inference run's functions, narrowed by whether they reached Ion and how many templates the recording run left for them. Below the template counts the unit changes from functions to scripts: each script is decided once, at the selected decision point, by the selected predictor.</p>
+    <dl class="terms">
+      <dt>function</dt><dd>Source-level identity: a fingerprint of the function's source text (self-hosted functions: build ID and source extent). The same in every run.</dd>
+      <dt>script</dt><dd>One JSScript: a function's bytecode in one realm of one process. A function called from several realms or processes has several scripts.</dd>
+      <dt>reached Ion</dt><dd>At least one of the function's scripts was Ion-compiled: an Ion compilation was linked to it. A script never Ion-compiled had no IonScript, either because it never reached the Ion warm-up threshold or because its compilation was discarded.</dd>
+      <dt>template</dt><dd>(function, compilation context, feedback) of a script's first Ion compilation in the recording run. It serves a later compilation with the same function and context whose feedback contains its own.</dd>
+      <dt>first call</dt><dd>Decision point: the script's first call, before it has any feedback. Baseline call k: the k-th call entering its Baseline JIT code. Ion compile: when its first Ion compilation starts, with the IC state Warp reads.</dd>
+      <dt>JIT-hinted</dt><dd>The script's Baseline code existed before its first call, because JIT hints from an earlier realm in the process compiled it eagerly.</dd>
+    </dl>
     <div id="run-body"></div>
   </section>
 
   <section class="band" id="grid">
     <h2>Predictors</h2>
-    <p class="lede">Each cell is one descriptor paired with one policy, scored over the selected instances at the selected decision point. Select a cell to inspect that predictor below.</p>
+    <p class="lede">Each cell is one descriptor paired with one policy, scored over the selected scripts at the selected decision point. Select a cell to inspect that predictor here and in the tree above.</p>
     <div class="chips" id="metric-chips" role="group" aria-label="Metric"></div>
     <div class="toolbar small"><label class="ctl" for="sort-desc">Rows <select id="sort-desc"><option value="name">by name</option><option value="value">by selected column</option></select></label><span class="muted" id="grid-note"></span></div>
     <div class="scroll"><table class="heat" id="heat"></table></div>
@@ -128,30 +155,30 @@ svg text { fill: var(--muted); font-family: var(--font-data); font-size: 10px; }
 
   <section class="band" id="pred">
     <h2 id="pred-title">Predictor</h2>
-    <p class="lede">Outcomes are counted per instance. Ties between choices count fractionally.</p>
+    <p class="lede">Outcomes are counted per script. Ties between choices count fractionally.</p>
     <div class="grid2">
       <div class="card"><h3>Outcomes at this point</h3><div id="conf"></div></div>
       <div class="card"><h3>Across decision points</h3><div id="across"></div></div>
-      <div class="card"><h3>Earliest correct point</h3><p class="small muted" style="margin:0 0 8px">Per installed instance, the earliest point from which every point it reached dispatched a template serving the template it installed.</p><div id="earliest"></div></div>
-      <div class="card"><h3>Never-installed dispatches by warm-up reached</h3><p class="small muted" style="margin:0 0 8px">Instances dispatched to that never installed, by the highest warm-up count they reached, as powers of two. This bounds how long the dispatched template would have run.</p><div id="warm"></div></div>
+      <div class="card"><h3>Earliest correct point</h3><p class="small muted" style="margin:0 0 8px">Per Ion-compiled script, the earliest point from which every point it reached dispatched a template serving its first Ion compilation.</p><div id="earliest"></div></div>
+      <div class="card"><h3>Dispatches to scripts never Ion-compiled, by warm-up reached</h3><p class="small muted" style="margin:0 0 8px">Scripts dispatched to that were never Ion-compiled, by the highest warm-up count they reached, as powers of two. This bounds how long the dispatched template would have run.</p><div id="warm"></div></div>
     </div>
   </section>
 
   <section class="band" id="functions">
     <h2>Functions</h2>
-    <p class="lede">Functions with a template recorded or installed. Instances are those of the inference run, decided at their first entry. The bar shows the selected predictor's outcomes for each function's instances.</p>
+    <p class="lede">Functions with a template recorded or an Ion-compiled script. Scripts are those of the inference run, decided at their first call. The bar shows the selected predictor's outcomes for each function's scriptes.</p>
     <div id="functions-body"></div>
   </section>
 
   <section class="band" id="templates">
     <h2>Functions with two or more templates</h2>
-    <p class="lede">Across the recording runs, by how a function's templates differ. nested feedback: every pair is ordered by feedback inclusion, so the template with the least feedback serves every request the others do. divergent feedback: some pair has the same context and neither feedback contains the other, so neither serves the other. different context: some pair differs in compilation context.</p>
+    <p class="lede">Across the recording runs, by how a function's templates differ. nested feedback: every pair is ordered by feedback inclusion, so the template with the least feedback serves every compilation the others do. divergent feedback: some pair has the same context and neither feedback contains the other, so neither serves the other. different context: some pair differs in compilation context.</p>
     <div id="templates-body"></div>
   </section>
 
   <section class="band" id="accounting">
     <h2>Accounting</h2>
-    <p class="lede">What each run's logs contained and where every request, entry and instance went.</p>
+    <p class="lede">What each run's logs contained and where every Ion compilation, entry and script went.</p>
     <div id="accounting-body"></div>
   </section>
 </div></main>
@@ -163,8 +190,8 @@ const OUTCOMES = [
   ["false_dispatch", "F", "false dispatch", "--o-F"],
   ["false_deferral", "f", "false deferral", "--o-f"],
   ["true_deferral", "t", "true deferral", "--o-t"],
-  ["never_installed_dispatch", "N", "never installed, dispatched", "--o-N"],
-  ["never_installed_deferral", "n", "never installed, deferred", "--o-n"],
+  ["never_ion_compiled_dispatch", "N", "never Ion-compiled, dispatched", "--o-N"],
+  ["never_ion_compiled_deferral", "n", "never Ion-compiled, deferred", "--o-n"],
 ];
 const CODE = Object.fromEntries(OUTCOMES.map(o => [o[1], o]));
 CODE["~"] = ["tie", "~", "tie between outcomes", "--o-tie"];
@@ -176,8 +203,10 @@ const fmt = v => v == null ? "" : (Math.abs(v - Math.round(v)) < 1e-9 ? Math.rou
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 
-const state = { variants: [], data: null, experiment: null, group: "all", point: "entry", metric: "true_dispatch",
-  sort: "name", sel: "oracle|*", fsearch: "", fkind: "", fonly: "", fsort: "instances", fopen: null, flimit: 150 };
+const state = { variants: [], data: null, experiment: null, kind: "guest", group: "all", point: "first_call", metric: "true_dispatch",
+  sort: "name", sel: "oracle|*", fsearch: "", fkind: "", fonly: "", fsort: "scripts", fopen: null, flimit: 150 };
+const pointLabel = p => p === "first_call" ? "first call" : p === "ion_compile" ? "Ion compile" : p.replace("baseline_call:", "Baseline call ");
+const UNCOVERED = { no_template: "no template recorded", other_context: "templates only in another compilation context", unknown_context: "compilation context unknown" };
 
 function tipShow(e, text) { const t = $("#tip"); t.textContent = text; t.style.display = "block";
   const x = Math.min(e.clientX + 14, innerWidth - t.offsetWidth - 8), y = Math.min(e.clientY + 14, innerHeight - t.offsetHeight - 8);
@@ -187,7 +216,8 @@ document.addEventListener("mouseover", e => { const el = e.target.closest("[data
 document.addEventListener("mousemove", e => { const el = e.target.closest("[data-tip]"); if (el) tipShow(e, el.dataset.tip); });
 document.addEventListener("mouseout", e => { if (e.target.closest("[data-tip]")) tipHide(); });
 
-function exp() { return state.data.experiments[state.experiment]; }
+function kinds() { return state.data.experiments[state.experiment]; }
+function exp() { const k = kinds(); return k[state.kind] || k.guest; }
 function points() { const seen = []; for (const r of exp().decisions || []) if (!seen.includes(r.point)) seen.push(r.point); return seen; }
 function keyOf(r) { return r.policy + "|" + r.descriptor; }
 function groups() { return state.group === "all" ? ["hinted", "unhinted"] : [state.group]; }
@@ -196,7 +226,7 @@ function addInto(acc, r) {
   for (const [o] of OUTCOMES) acc[o] = (acc[o] || 0) + (r[o] || 0);
   for (const k of ["ties", "unseen_keys", "unreached"]) acc[k] = (acc[k] || 0) + (r[k] || 0);
   acc.uncovered = acc.uncovered || {}; for (const [k, v] of Object.entries(r.uncovered || {})) acc.uncovered[k] = (acc.uncovered[k] || 0) + v;
-  acc.warm = acc.warm || {}; for (const [k, v] of Object.entries(r.never_installed_dispatch_warm_up || {})) acc.warm[k] = (acc.warm[k] || 0) + v;
+  acc.warm = acc.warm || {}; for (const [k, v] of Object.entries(r.never_ion_compiled_dispatch_warm_up || {})) acc.warm[k] = (acc.warm[k] || 0) + v;
   return acc;
 }
 function cells(point) {
@@ -213,30 +243,58 @@ function order() {
     return { pol: po.filter(p => pol.includes(p)), des: de.filter(d => des.includes(d)) }; }
   return { pol, des };
 }
-function installedOf(c) { return OUTCOMES.slice(0, 4).reduce((s, o) => s + (c[o[0]] || 0), 0); }
 
 function renderControls() {
   const w = $("#workload"); w.innerHTML = state.variants.map(v => `<option${v === state.data.variant ? " selected" : ""}>${esc(v)}</option>`).join("");
   const e = $("#experiment"); e.innerHTML = Object.keys(state.data.experiments).map(k => `<option${k === state.experiment ? " selected" : ""}>${esc(k)}</option>`).join("");
   const ps = points(); if (!ps.includes(state.point)) state.point = ps[0];
-  $("#points").innerHTML = ps.map(p => `<button type="button" aria-pressed="${p === state.point}" data-point="${esc(p)}">${esc(p)}</button>`).join("");
+  $("#points").innerHTML = ps.map(p => `<button type="button" aria-pressed="${p === state.point}" data-point="${esc(p)}">${esc(pointLabel(p))}</button>`).join("");
   $("#group").value = state.group;
+  if (!kinds()[state.kind]) state.kind = "guest";
+  for (const b of document.querySelectorAll("#kinds button")) { b.setAttribute("aria-pressed", b.dataset.kind === state.kind); b.disabled = !kinds()[b.dataset.kind]; }
 }
 
 function renderRun() {
-  const c = cells(state.point)["oracle|*"] || {};
-  const parts = [
-    ["true_dispatch", "a recorded template serves it", "--o-T"],
-    ["true_deferral", "installed, no recorded template serves it", "--o-t"],
-    ["never_installed_deferral", "never installed", "--o-n"],
-  ];
-  const unc = c.uncovered || {};
-  const ucol = { no_template: "--line-strong", other_context: "--faint", unknown_context: "--muted" };
-  const bar = segs => { const total = segs.reduce((s, x) => s + x[1], 0);
-    return `<div class="stack">${segs.map(([l, v, col]) => `<div style="flex-basis:${100 * v / (total || 1)}%;background:var(${col})" data-tip="${esc(l)}: ${fmt(v)}"></div>`).join("")}</div>
-    <div class="stack-labels">${segs.map(([l, v, col]) => `<span><span class="sw" style="background:var(${col})"></span>${esc(l)} <b class="mono">${fmt(v)}</b></span>`).join("")}<span class="muted">total <b class="mono">${fmt(total)}</b></span></div>`; };
-  $("#run-body").innerHTML = `<h3 class="small" style="margin:0 0 6px">Instances with a template to choose from</h3>${bar(parts.map(([k, l, col]) => [l, c[k] || 0, col]))}
-    <h3 class="small" style="margin:14px 0 6px">Instances without one</h3>${bar(Object.entries(unc).map(([k, v]) => [k.replace(/_/g, " "), v, ucol[k] || "--faint"]))}`;
+  const pop = exp().population;
+  if (!pop) { $("#run-body").innerHTML = `<p class="empty">This workload's analysis predates the narrowing counts; re-analyze it to fill the tree.</p>`; return; }
+  const gs = groups(), oracleRows = [], selRows = [];
+  for (const r of exp().decisions || []) {
+    if (!gs.includes(r.group)) continue;
+    if (r.point === "first_call" && r.policy === "oracle") oracleRows.push(r);
+    if (r.point === state.point && keyOf(r) === state.sel) selRows.push(r);
+  }
+  const scriptsOf = r => OUTCOMES.reduce((s, o) => s + (r[o[0]] || 0), 0) + Object.values(r.uncovered || {}).reduce((s, v) => s + v, 0);
+  const match = (r, f, t) => (!f || r.function === f) && (!t || t.includes(r.templates));
+  const scripts = (f, t) => oracleRows.filter(r => match(r, f, t)).reduce((s, r) => s + scriptsOf(r), 0);
+  const fns = (f, t) => Object.entries(pop.functions).filter(([k]) => !f || k === f)
+    .reduce((s, [, v]) => s + Object.entries(v).filter(([k]) => !t || t.includes(k)).reduce((a, [, n]) => a + n, 0), 0);
+  const totalScripts = scripts() || 1;
+  const leaves = (f, t) => { const acc = {}; for (const r of selRows) if (match(r, f, t)) addInto(acc, r); return acc; };
+  const leafHtml = (f, t) => {
+    const c = leaves(f, t), unc = c.uncovered || {};
+    const items = OUTCOMES.filter(o => f === "ion_compiled" || o[0].startsWith("never")).map(o => [o[2], c[o[0]] || 0, `var(${o[3]})`]);
+    const other = (unc.other_context || 0) + (unc.unknown_context || 0);
+    if (other) items.push(["no template in its compilation context", other, "var(--line-strong)"]);
+    return `<div class="tleaves">${items.map(([l, v, col]) => `<div class="tleaf" style="background:color-mix(in srgb, ${col} 18%, transparent);border-color:${col}"><span>${esc(l)}</span><b>${fmt(v)}</b></div>`).join("")}</div>`;
+  };
+  const node = (label, note, f, t, kids = "", focus = false) => {
+    const n = scripts(f, t), share = 100 * n / totalScripts;
+    return `<div class="tnode${focus ? " focus" : ""}"><span class="tl">${esc(label)}${note ? `<small>${esc(note)}</small>` : ""}</span>
+      <span class="tc"><b>${fmt(fns(f, t))}</b> functions · <b>${fmt(n)}</b> scripts</span>
+      <div class="tbar"><div style="flex-basis:${share}%;background:var(--accent)" data-tip="${fmt(n)} of ${fmt(totalScripts)} scripts"></div></div></div>${kids ? `<div class="tkids">${kids}</div>` : ""}`;
+  };
+  const unit = `<div class="tunit">unit: scripts, decided at ${esc(pointLabel(state.point))} by ${esc(state.sel === "oracle|*" ? "the oracle" : state.sel.replace("|", " over "))}</div>`;
+  const recorded = ["one", "two_or_more"];
+  $("#run-body").innerHTML = `<div class="tree">${node("All functions called", "inference run", null, null,
+    node("Reached Ion", "a script was Ion-compiled", "ion_compiled", null,
+      node("No template recorded", "", "ion_compiled", ["none"]) +
+      node("Template recorded", "", "ion_compiled", recorded,
+        node("One template", "", "ion_compiled", ["one"], unit + leafHtml("ion_compiled", ["one"])) +
+        node("Two or more templates", "the predictor chooses", "ion_compiled", ["two_or_more"], unit + leafHtml("ion_compiled", ["two_or_more"]), true))) +
+    node("Never reached Ion", "no script was Ion-compiled", "never_ion_compiled", null,
+      node("No template recorded", "", "never_ion_compiled", ["none"]) +
+      node("Template recorded", "every dispatch is wasted", "never_ion_compiled", recorded, unit + leafHtml("never_ion_compiled", recorded))))}</div>
+    <p class="small muted" style="margin:10px 0 0">Function counts ignore the script filter; script counts and outcomes follow it. Bars are each node's share of all scripts. Templates are counted in any compilation context; a script is scored only against the templates in its own.</p>`;
 }
 
 const METRICS = [...OUTCOMES.map(o => [o[0], o[2], o[3]]), ["unseen_keys", "key never recorded", "--accent"], ["ties", "ties", "--o-tie"]];
@@ -254,8 +312,8 @@ function renderGrid() {
     return `<td class="cell${key === state.sel ? " sel" : ""}" data-key="${esc(key)}" style="background:color-mix(in srgb, var(${col}) ${Math.round(a * 85)}%, transparent)" data-tip="${esc(key.replace("|", " × "))}\n${esc(m.replace(/_/g, " "))}: ${fmt(v)}">${fmt(v)}</td>`; };
   $("#heat").innerHTML = `<thead><tr><th>descriptor \\ policy</th>${pol.map(p => `<th class="colh">${esc(p)}</th>`).join("")}</tr></thead><tbody>
     ${rows.map(d => `<tr><th class="rowh">${esc(d)}</th>${pol.map(p => cellHtml(p + "|" + d, (all[p + "|" + d] || {})[m] || 0)).join("")}</tr>`).join("")}
-    <tr><th class="rowh">oracle</th>${cellHtml("oracle|*", oracle[m] || 0)}<td colspan="${pol.length - 1}" class="small muted">a recorded template serving the template each instance installed, whenever one exists</td></tr></tbody>`;
-  $("#grid-note").textContent = `${des.length} descriptors × ${pol.length} policies, ${state.point}, ${state.group} instances`;
+    <tr><th class="rowh">oracle</th>${cellHtml("oracle|*", oracle[m] || 0)}<td colspan="${pol.length - 1}" class="small muted">a recorded template serving each script's first Ion compilation, whenever one exists</td></tr></tbody>`;
+  $("#grid-note").textContent = `${des.length} descriptors × ${pol.length} policies, ${pointLabel(state.point)}, ${state.group === "all" ? "all" : state.group === "hinted" ? "JIT-hinted" : "not hinted"} ${state.kind === "self_hosted" ? "self-hosted" : "guest"} scripts`;
 }
 
 function confusion(c) {
@@ -264,12 +322,12 @@ function confusion(c) {
   const unc = Object.entries(c.uncovered || {}).map(([k, v]) => [k.replace(/_/g, " "), v]);
   return `<div class="conf">
     <span></span><span class="h">dispatched</span><span class="h">deferred</span>
-    <span class="h">installed</span><div style="display:grid;gap:4px">${box("true_dispatch")}${box("false_dispatch")}</div><div style="display:grid;gap:4px">${box("false_deferral", ", a template in T served")}${box("true_deferral", ", none in T served")}</div>
-    <span class="h">never installed</span>${box("never_installed_dispatch")}${box("never_installed_deferral")}
+    <span class="h">Ion-compiled</span><div style="display:grid;gap:4px">${box("true_dispatch")}${box("false_dispatch")}</div><div style="display:grid;gap:4px">${box("false_deferral", ", a template in T served")}${box("true_deferral", ", none in T served")}</div>
+    <span class="h">never Ion-compiled</span>${box("never_ion_compiled_dispatch")}${box("never_ion_compiled_deferral")}
   </div>
   <dl class="kv" style="margin-top:10px">
     <dt>ties</dt><dd>${fmt(c.ties || 0)}</dd><dt>key never recorded</dt><dd>${fmt(c.unseen_keys || 0)}</dd><dt>did not reach the point (deferred)</dt><dd>${fmt(c.unreached || 0)}</dd>
-    ${unc.map(([k, v]) => `<dt>uncovered: ${esc(k)}</dt><dd>${fmt(v)}</dd>`).join("")}
+    ${unc.map(([k, v]) => `<dt>${esc(UNCOVERED[k] || k)}</dt><dd>${fmt(v)}</dd>`).join("")}
   </dl>`;
 }
 
@@ -281,10 +339,10 @@ function lineChart(series, xs) {
   const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => f * nice);
   let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Outcomes across decision points">`;
   for (const t of ticks) s += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 6}" y="${y(t) + 3}" text-anchor="end">${fmt(t)}</text>`;
-  xs.forEach((p, i) => { s += `<text x="${x(i)}" y="${H - B + 14}" text-anchor="end" transform="rotate(-35 ${x(i)} ${H - B + 14})">${esc(p)}</text>`; });
+  xs.forEach((p, i) => { s += `<text x="${x(i)}" y="${H - B + 14}" text-anchor="end" transform="rotate(-35 ${x(i)} ${H - B + 14})">${esc(pointLabel(p))}</text>`; });
   for (const se of series) {
     s += `<polyline fill="none" stroke="var(${se.color})" stroke-width="2" ${se.dash ? 'stroke-dasharray="4 3"' : ""} points="${se.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")}"/>`;
-    se.values.forEach((v, i) => { s += `<circle cx="${x(i)}" cy="${y(v)}" r="${xs[i] === state.point ? 4 : 2.5}" fill="var(${se.color})" data-tip="${esc(se.name)} at ${esc(xs[i])}: ${fmt(v)}"/>`; });
+    se.values.forEach((v, i) => { s += `<circle cx="${x(i)}" cy="${y(v)}" r="${xs[i] === state.point ? 4 : 2.5}" fill="var(${se.color})" data-tip="${esc(se.name)} at ${esc(pointLabel(xs[i]))}: ${fmt(v)}"/>`; });
   }
   return s + `</svg><div class="legend">${series.map(se => `<span><span class="sw" style="background:var(${se.color})"></span>${esc(se.name)}</span>`).join("")}</div>`;
 }
@@ -299,13 +357,13 @@ function renderPredictor() {
     { name: "true dispatch", color: "--o-T", values: mine.map(v => v.true_dispatch || 0) },
     { name: "false dispatch", color: "--o-F", values: mine.map(v => v.false_dispatch || 0) },
     { name: "false deferral", color: "--o-f", values: mine.map(v => v.false_deferral || 0) },
-    { name: "never installed, dispatched", color: "--o-N", values: mine.map(v => v.never_installed_dispatch || 0) },
+    { name: "never Ion-compiled, dispatched", color: "--o-N", values: mine.map(v => v.never_ion_compiled_dispatch || 0) },
   ];
   if (sel !== "oracle|*") series.push({ name: "oracle true dispatch", color: "--faint", dash: true, values: ora.map(v => v.true_dispatch || 0) });
   $("#across").innerHTML = lineChart(series, ps);
   renderEarliest(p, d, ps);
   const warm = c.warm || {}, ks = Object.keys(warm).map(Number).sort((a, b) => a - b);
-  if (!ks.length) { $("#warm").innerHTML = `<p class="empty">No never-installed dispatches.</p>`; return; }
+  if (!ks.length) { $("#warm").innerHTML = `<p class="empty">No dispatches to scripts never Ion-compiled.</p>`; return; }
   const mx = Math.max(...Object.values(warm));
   $("#warm").innerHTML = `<div style="display:flex;align-items:flex-end;gap:3px;height:120px">${ks.map(k => `<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%" data-tip="warm-up ${k === 0 ? "0" : k + " to " + (2 * k - 1)}: ${fmt(warm[k])}"><div style="height:${100 * warm[k] / mx}%;background:var(--o-N);border-radius:2px 2px 0 0;min-height:1px"></div></div>`).join("")}</div>
     <div style="display:flex;gap:3px">${ks.map(k => `<div class="mono" style="flex:1;font-size:9px;text-align:center;color:var(--muted);overflow:hidden">${k}</div>`).join("")}</div>`;
@@ -316,12 +374,12 @@ function renderEarliest(p, d, ps) {
   if (!rows.length) { $("#earliest").innerHTML = `<p class="empty">Not available for this experiment.</p>`; return; }
   const keys = [...ps, "never"];
   const shade = i => i === keys.length - 1 ? "var(--line-strong)" : `color-mix(in srgb, var(--o-T) ${Math.round(100 - 70 * i / (keys.length - 1))}%, var(--panel))`;
-  const bar = r => { const total = r.installed || 1;
-    return `<div class="small" style="margin:6px 0 3px">${esc(r.group)}: ${fmt(r.installed)} installed, ${fmt(r.covered)} with a template to choose from</div>
-      <div class="stack">${keys.map((k, i) => { const v = r.earliest_correct[k] || 0; return v ? `<div style="flex-basis:${100 * v / total}%;background:${shade(i)}" data-tip="${esc(k)}: ${fmt(v)}${k !== "never" && v ? "\nmean warm-up saved: " + fmt((r.warm_up_saved_sum[k] || 0) / v) : ""}"></div>` : ""; }).join("")}</div>`; };
-  $("#earliest").innerHTML = rows.map(bar).join("") + `<div class="legend">${keys.map((k, i) => `<span><span class="sw" style="background:${shade(i)}"></span>${esc(k)}</span>`).join("")}</div>
-    <div class="scroll"><table class="small"><thead><tr><th>point</th>${rows.map(r => `<th class="num">${esc(r.group)}</th><th class="num">mean warm-up saved</th>`).join("")}</tr></thead><tbody>
-    ${keys.map(k => `<tr><td class="mono">${esc(k)}</td>${rows.map(r => { const v = r.earliest_correct[k] || 0; return `<td class="num">${fmt(v)}</td><td class="num">${k === "never" || !v ? "" : fmt((r.warm_up_saved_sum[k] || 0) / v)}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const bar = r => { const total = r.ion_compiled || 1;
+    return `<div class="small" style="margin:6px 0 3px">${esc(r.group === "hinted" ? "JIT-hinted" : "not hinted")}: ${fmt(r.ion_compiled)} Ion-compiled, ${fmt(r.covered)} with a template to choose from</div>
+      <div class="stack">${keys.map((k, i) => { const v = r.earliest_correct[k] || 0; return v ? `<div style="flex-basis:${100 * v / total}%;background:${shade(i)}" data-tip="${esc(k === "never" ? k : pointLabel(k))}: ${fmt(v)}${k !== "never" && v ? "\nmean warm-up saved: " + fmt((r.warm_up_saved_sum[k] || 0) / v) : ""}"></div>` : ""; }).join("")}</div>`; };
+  $("#earliest").innerHTML = rows.map(bar).join("") + `<div class="legend">${keys.map((k, i) => `<span><span class="sw" style="background:${shade(i)}"></span>${esc(k === "never" ? k : pointLabel(k))}</span>`).join("")}</div>
+    <div class="scroll"><table class="small"><thead><tr><th>point</th>${rows.map(r => `<th class="num">${esc(r.group === "hinted" ? "JIT-hinted" : "not hinted")}</th><th class="num">mean warm-up saved</th>`).join("")}</tr></thead><tbody>
+    ${keys.map(k => `<tr><td class="mono">${esc(k === "never" ? k : pointLabel(k))}</td>${rows.map(r => { const v = r.earliest_correct[k] || 0; return `<td class="num">${fmt(v)}</td><td class="num">${k === "never" || !v ? "" : fmt((r.warm_up_saved_sum[k] || 0) / v)}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 
 let fcache = null;
@@ -341,28 +399,28 @@ function renderFunctions() {
   if (!fd) { $("#functions-body").innerHTML = `<p class="empty">This experiment has no per-function data.</p>`; return; }
   const c = fd.col[state.sel];
   const rows = fd.F.functions.map((f, idx) => {
-    const insts = f.instances.filter(inGroup), counts = {};
+    const insts = f.scripts.filter(inGroup), counts = {};
     for (const i of insts) { const s = instCodes(fd, i); const k = s ? s[c] : "u"; counts[k] = (counts[k] || 0) + 1; }
-    return { f, idx, n: insts.length, installed: insts.filter(i => i.installed_template >= 0 || i.warm_up_at_request >= 0).length, counts };
+    return { f, idx, n: insts.length, counts };
   });
   const q = state.fsearch.toLowerCase();
   let list = rows.filter(r => (!q || r.f.label.toLowerCase().includes(q) || r.f.function.includes(q)) && (!state.fkind || r.f.kind === state.fkind) && (!state.fonly || (r.counts[state.fonly] || 0) > 0));
-  const sorters = { instances: (a, b) => b.n - a.n, templates: (a, b) => b.f.templates.length - a.f.templates.length,
+  const sorters = { scripts: (a, b) => b.n - a.n, templates: (a, b) => b.f.templates.length - a.f.templates.length,
     outcome: (a, b) => (b.counts[state.fonly || "F"] || 0) - (a.counts[state.fonly || "F"] || 0), label: (a, b) => a.f.label.localeCompare(b.f.label) };
   list.sort(sorters[state.fsort]);
   const kinds = [...new Set(fd.F.functions.map(f => f.kind))];
   const codes = [...OUTCOMES.map(o => o[1]), "~", "u"];
   const colorOf = k => k === "u" ? "var(--line-strong)" : `var(${CODE[k][3]})`;
-  const nameOf = k => k === "u" ? "uncovered" : CODE[k][2];
+  const nameOf = k => k === "u" ? "no template in its compilation context" : CODE[k][2];
   const shown = list.slice(0, state.flimit);
   $("#functions-body").innerHTML = `<div class="toolbar">
       <input type="search" id="fsearch" placeholder="Search label or key" value="${esc(state.fsearch)}" aria-label="Search functions">
       <label class="ctl" for="fkind">Templates differ by <select id="fkind"><option value="">any</option>${kinds.map(k => `<option${k === state.fkind ? " selected" : ""}>${esc(k)}</option>`).join("")}</select></label>
       <label class="ctl" for="fonly">With outcome <select id="fonly"><option value="">any</option>${codes.map(k => `<option value="${k}"${k === state.fonly ? " selected" : ""}>${esc(nameOf(k))}</option>`).join("")}</select></label>
-      <label class="ctl" for="fsort">Sort <select id="fsort">${[["instances", "instances"], ["templates", "templates"], ["outcome", "count with outcome"], ["label", "label"]].map(([k, l]) => `<option value="${k}"${k === state.fsort ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="ctl" for="fsort">Sort <select id="fsort">${[["scripts", "scripts"], ["templates", "templates"], ["outcome", "count with outcome"], ["label", "label"]].map(([k, l]) => `<option value="${k}"${k === state.fsort ? " selected" : ""}>${l}</option>`).join("")}</select></label>
       <span class="small muted">${fmt(list.length)} of ${fmt(rows.length)} functions</span></div>
     <div class="legend">${codes.map(k => `<span><span class="sw" style="background:${colorOf(k)}"></span>${esc(nameOf(k))}</span>`).join("")}</div>
-    <div class="scroll"><table class="ftable"><thead><tr><th>function</th><th>templates</th><th>differ by</th><th class="num">instances</th><th>selected predictor</th></tr></thead><tbody>
+    <div class="scroll"><table class="ftable"><thead><tr><th>function</th><th>templates</th><th>differ by</th><th class="num">scripts</th><th>selected predictor</th></tr></thead><tbody>
     ${shown.map(r => `<tr data-fidx="${r.idx}" class="${state.fopen === r.idx ? "sel" : ""}"><td class="lbl" title="${esc(r.f.label)}">${esc(r.f.label || r.f.function)}</td>
       <td style="white-space:nowrap">${r.f.templates.slice(0, 6).map((t, i) => `<span class="tchip" style="background:${tcolor(i)};opacity:${t.recorded ? 1 : 0.45}" data-tip="T${i}${t.recorded ? "" : " (inference run only)"}">T${i}</span>`).join(" ")}${r.f.templates.length > 6 ? ` <span class="small muted">+${r.f.templates.length - 6}</span>` : ""}</td>
       <td class="small">${esc(r.f.kind)}</td><td class="num">${fmt(r.n)}</td>
@@ -379,7 +437,7 @@ function renderDetail(fd, f) {
   const el = $("#fdetail"); if (!f) { el.innerHTML = ""; return; }
   const runs = fd.F.runs, groupsAll = ["hinted", "unhinted"];
   const contexts = [...new Set(f.templates.map(t => t.context))];
-  const insts = f.instances.filter(inGroup);
+  const insts = f.scripts.filter(inGroup);
   const c = fd.col[state.sel];
   const L = f.locations, cw = 9, ch = 16, padL = 40;
   const depthBand = d => `color-mix(in srgb, var(--accent) ${Math.max(10, 60 - d * 15)}%, transparent)`;
@@ -407,19 +465,19 @@ function renderDetail(fd, f) {
   el.innerHTML = `<div class="detail">
     <div><h3>${esc(f.label || f.function)}</h3><div class="small muted mono">function ${esc(f.function)} · templates differ by ${esc(f.kind)} · ${contexts.length} compilation context${contexts.length > 1 ? "s" : ""}</div></div>
     <div><h3>Templates</h3><div class="scroll"><table class="small"><thead><tr><th></th><th>context</th><th>recorded</th><th class="num">stubs transpiled</th><th class="num">sites</th>
-      ${runs.flatMap(r => groupsAll.map(g => `<th class="num">run ${esc(r)}<br>${g}</th>`)).join("")}<th>serves</th></tr></thead><tbody>${tinfo}</tbody></table></div>
-      <p class="small muted">Install counts are instances whose first installed compilation had this template. A template serves another with the same context whose feedback contains its own. Stubs transpiled counts op sites of the outermost script.</p></div>
+      ${runs.flatMap(r => groupsAll.map(g => `<th class="num">${r === "inference" ? "inference run" : "run " + esc(r)}<br>${g === "hinted" ? "JIT-hinted" : "not hinted"}</th>`)).join("")}<th>serves</th></tr></thead><tbody>${tinfo}</tbody></table></div>
+      <p class="small muted">Counts are scripts whose first Ion compilation had this template. A template serves another with the same context whose feedback contains its own. Stubs transpiled counts op sites of the outermost script.</p></div>
     <div><h3>Feedback by site</h3><p class="small muted" style="margin:0 0 6px">Columns are site locations, outer script first; the top band shades inlining depth. Grey cells hold the same site in every template that has the location; colored cells differ between templates; outlined cells are absent.</p>
       <div class="scroll">${grid}</div></div>
-    <div><h3>Inference instances <span class="muted small">(${fmt(insts.length)}${insts.length > instRows.length ? ", first " + instRows.length + " shown" : ""})</span></h3>
-      <p class="small muted" style="margin:0 0 6px">Each strip holds every predictor's outcome for the instance at its first entry, one pixel per predictor, grouped by descriptor; the marked pixel is the selected predictor.</p>
-      <div class="scroll"><table class="small"><thead><tr><th>hinted</th><th>caller tiers</th><th>nearest caller</th><th>installed</th><th class="num">warm-up reached</th><th class="num">at request</th><th>selected</th><th>all predictors</th></tr></thead><tbody>
+    <div><h3>Scripts of the inference run <span class="muted small">(${fmt(insts.length)}${insts.length > instRows.length ? ", first " + instRows.length + " shown" : ""})</span></h3>
+      <p class="small muted" style="margin:0 0 6px">Each strip holds every predictor's outcome for the script at its first call, one pixel per predictor, grouped by descriptor; the marked pixel is the selected predictor.</p>
+      <div class="scroll"><table class="small"><thead><tr><th>JIT-hinted</th><th>caller tiers</th><th>nearest caller</th><th>first Ion compilation</th><th class="num">warm-up reached</th><th class="num">warm-up at Ion compile</th><th>selected</th><th>all predictors</th></tr></thead><tbody>
       ${instRows.map((inst, k) => { const s = instCodes(fd, inst); const code = s ? s[c] : null;
-        const installed = inst.installed_template >= 0 ? `<span class="tchip" style="background:${tcolor(inst.installed_template)}">T${inst.installed_template}</span>` : inst.warm_up_at_request >= 0 ? `<span class="small muted">installed, not a listed template</span>` : `<span class="small muted">never installed</span>`;
+        const installed = inst.compiled_template >= 0 ? `<span class="tchip" style="background:${tcolor(inst.compiled_template)}">T${inst.compiled_template}</span>` : inst.warm_up_at_ion_compile >= 0 ? `<span class="small muted">Ion-compiled, not a listed template</span>` : `<span class="small muted">never Ion-compiled</span>`;
         const caller = inst.callers[0] ? (fd.F.caller_labels[inst.callers[0]] || inst.callers[0]) : "";
         return `<tr><td>${inst.hinted ? "yes" : "no"}</td><td>${tiersHtml(inst.tiers)}</td><td class="lbl small" style="max-width:260px" title="${esc(caller)}">${esc(caller)}</td><td>${installed}</td>
-          <td class="num">${fmt(inst.warm_up_seen)}</td><td class="num">${inst.warm_up_at_request >= 0 ? fmt(inst.warm_up_at_request) : ""}</td>
-          <td>${code ? `<span class="sw" style="background:var(${CODE[code][3]})"></span><span class="small">${esc(CODE[code][2])}</span>` : `<span class="small muted">${esc((inst.uncovered || "").replace(/_/g, " "))}</span>`}</td>
+          <td class="num">${fmt(inst.warm_up_seen)}</td><td class="num">${inst.warm_up_at_ion_compile >= 0 ? fmt(inst.warm_up_at_ion_compile) : ""}</td>
+          <td>${code ? `<span class="sw" style="background:var(${CODE[code][3]})"></span><span class="small">${esc(CODE[code][2])}</span>` : `<span class="small muted">${esc(UNCOVERED[inst.uncovered] || "")}</span>`}</td>
           <td>${s ? `<canvas class="strip" data-k="${k}" height="12"></canvas>` : ""}</td></tr>`; }).join("")}
       </tbody></table></div>
       <div class="legend">${Object.entries(TIER_NAMES).map(([k, n]) => `<span><span class="sw" style="background:var(--tier-${k})"></span>caller ${n}</span>`).join("")}</div></div>
@@ -450,11 +508,11 @@ function renderTemplates() {
   const descs = des.filter(d => kinds.some(k => sep[k].descriptors && d in sep[k].descriptors));
   let html = `<div class="grid2">${kinds.map(k => { const s = sep[k];
     const tp = Object.entries(s.templates || {}).sort((a, b) => +a[0] - +b[0]);
-    return `<div class="card"><h3>${esc(k)}</h3><dl class="kv"><dt>functions</dt><dd>${fmt(s.functions)}</dd><dt>installed instances</dt><dd>${fmt(s.instances)}</dd></dl>
+    return `<div class="card"><h3>${esc(k)}</h3><dl class="kv"><dt>functions</dt><dd>${fmt(s.functions)}</dd><dt>Ion-compiled scripts</dt><dd>${fmt(s.scripts)}</dd></dl>
       <div class="small muted" style="margin-top:6px">templates per function</div>
       <div style="display:flex;align-items:flex-end;gap:2px;height:50px">${tp.map(([n, v]) => { const mx = Math.max(...tp.map(x => x[1])); return `<div style="flex:1;background:var(--accent);opacity:.75;height:${100 * v / mx}%;min-height:1px" data-tip="${n} templates: ${v} functions"></div>`; }).join("")}</div>
       <div style="display:flex;gap:2px">${tp.map(([n]) => `<div class="mono" style="flex:1;font-size:9px;text-align:center;color:var(--muted)">${n}</div>`).join("")}</div></div>`; }).join("")}</div>`;
-  html += `<h3 class="small" style="margin:16px 0 4px">Functions each descriptor separates</h3><p class="small muted" style="margin:0 0 6px">A descriptor separates a function when each of its keys maps to one template, and it is not unique per instance.</p>
+  html += `<h3 class="small" style="margin:16px 0 4px">Functions each descriptor separates</h3><p class="small muted" style="margin:0 0 6px">A descriptor separates a function when each of its keys maps to one template, and it is not unique per script.</p>
     <div class="scroll"><table class="small"><thead><tr><th>descriptor</th>${kinds.map(k => `<th class="num">${esc(k)}</th>`).join("")}</tr></thead><tbody>
     ${descs.map(d => `<tr><td class="mono">${esc(d)}</td>${kinds.map(k => { const v = (sep[k].descriptors[d] || {}).functions || 0, mx = sep[k].functions || 1;
       return `<td class="num" style="background:color-mix(in srgb, var(--accent) ${Math.round(60 * v / mx)}%, transparent)" data-tip="${esc(d)}, ${esc(k)}: ${v} of ${mx} functions">${fmt(v)}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -477,19 +535,38 @@ function kvTable(obj) {
 function renderAccounting() {
   const ch = exp().checks;
   if (!ch) { $("#accounting-body").innerHTML = `<p class="empty">Not available.</p>`; return; }
-  const runs = ch.inference ? [...(ch.recording || []).map((r, i) => ["recording run " + (i + 1), r]), ["inference run", ch.inference]] : [["session", ch]];
+  const runs = ch.inference ? [...(ch.recording || []).map((r, i) => ["recording run " + (i + 1), r]), ["inference run", ch.inference]] : [["browsing session", ch]];
   $("#accounting-body").innerHTML = runs.map(([name, r]) => `<details${name !== "inference run" && runs.length > 1 ? "" : " open"}><summary>${esc(name)}</summary>
     <div class="grid2" style="margin-top:8px">${Object.entries(r.ledger || {}).map(([k, v]) => `<div class="card"><h3>${esc(k)}</h3>${kvTable(v)}</div>`).join("")}
     <div class="card"><h3>contexts</h3>${kvTable(Object.fromEntries(Object.entries(r).filter(([k]) => k !== "ledger")))}</div></div></details>`).join("");
 }
 
 function renderAll() { renderControls(); renderRun(); renderGrid(); renderPredictor(); renderFunctions(); renderTemplates(); renderAccounting(); }
-function select(key) { state.sel = key; renderGrid(); renderPredictor(); renderFunctions(); }
+function select(key) { state.sel = key; renderRun(); renderGrid(); renderPredictor(); renderFunctions(); }
+
+// Analyses written before the terms changed: one kind of function per
+// experiment, entry/calls:k/request points, instances, never_installed.
+function normalize(data) {
+  const point = p => p === "entry" ? "first_call" : p === "request" ? "ion_compile" : p.replace(/^calls:/, "baseline_call:");
+  const ren = (o, a, b) => { if (o && a in o) { o[b] = o[a]; delete o[a]; } };
+  for (const [name, e] of Object.entries(data.experiments)) {
+    if (!e.decisions) continue;
+    for (const r of e.decisions) { r.point = point(r.point); ren(r, "never_installed_dispatch", "never_ion_compiled_dispatch");
+      ren(r, "never_installed_deferral", "never_ion_compiled_deferral"); ren(r, "never_installed_dispatch_warm_up", "never_ion_compiled_dispatch_warm_up"); }
+    for (const r of e.earliest_correct || []) { ren(r, "installed", "ion_compiled");
+      for (const d of [r.earliest_correct, r.warm_up_saved_sum]) for (const k of Object.keys(d || {})) if (point(k) !== k) ren(d, k, point(k)); }
+    for (const k of Object.values(e.separation || {})) ren(k, "instances", "scripts");
+    for (const f of (e.functions || {}).functions || []) { ren(f, "instances", "scripts");
+      for (const i of f.scripts) { ren(i, "installed_template", "compiled_template"); ren(i, "warm_up_at_request", "warm_up_at_ion_compile"); } }
+    data.experiments[name] = { guest: e };
+  }
+  return data;
+}
 
 async function loadVariant(v) {
   const res = await fetch(`data/${encodeURIComponent(v)}.json`);
   if (!res.ok) throw new Error(`data/${v}.json: ${res.status}`);
-  state.data = await res.json(); fcache = null; state.fopen = null;
+  state.data = normalize(await res.json()); fcache = null; state.fopen = null;
   const exps = Object.keys(state.data.experiments);
   state.experiment = exps.includes(state.experiment) ? state.experiment : exps[exps.length - 1];
   store.set("workload", v); renderAll();
@@ -497,6 +574,7 @@ async function loadVariant(v) {
 
 document.addEventListener("click", e => {
   const pt = e.target.closest("[data-point]"); if (pt) { state.point = pt.dataset.point; renderControls(); renderRun(); renderGrid(); renderPredictor(); return; }
+  const kd = e.target.closest("[data-kind]"); if (kd && !kd.disabled) { state.kind = kd.dataset.kind; fcache = null; state.fopen = null; renderAll(); return; }
   const m = e.target.closest("[data-metric]"); if (m) { state.metric = m.dataset.metric; renderGrid(); return; }
   const cell = e.target.closest("td.cell[data-key]"); if (cell) { select(cell.dataset.key); $("#pred").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   const fr = e.target.closest("tr[data-fidx]"); if (fr) { const i = +fr.dataset.fidx; state.fopen = state.fopen === i ? null : i; renderFunctions(); if (state.fopen != null) $("#fdetail").scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }

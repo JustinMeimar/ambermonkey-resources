@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Capture and analyze variants one at a time, so that each variant's results
 are ready as soon as its own capture is: bury it, analyze the new record,
-keep the analysis beside the record, print its counts at the first entry,
+keep the analysis beside the record, print its counts at the first call,
 and rewrite the explorer from the newest analysis of every variant."""
 import argparse
 from collections import defaultdict
@@ -21,7 +21,7 @@ ANALYSIS = 'analysis.json'
 # Address space for one analysis; Speedometer peaks near 9 GB resident.
 MEMORY_LIMIT = 22 << 30
 OUTCOMES = ('true_dispatch', 'false_dispatch', 'false_deferral', 'true_deferral',
-            'never_installed_dispatch', 'never_installed_deferral')
+            'never_ion_compiled_dispatch', 'never_ion_compiled_deferral')
 
 
 def records(variant):
@@ -58,13 +58,14 @@ def analyze(record, variant):
 
 
 def summarize(variant, analysis):
-    """Per experiment and policy, each outcome's range over descriptors at the
-    first entry, summed over hinted and unhinted instances."""
+    """Per experiment, kind of script and policy, each outcome's range over
+    descriptors at the first call, summed over every group of scripts."""
     print(f'\n{variant}')
-    for name, experiment in analysis.items():
+    for name, experiment in ((f'{n}, {kind}', e) for n, kinds in analysis.items()
+                             for kind, e in kinds.items()):
         cells = defaultdict(lambda: defaultdict(float))
         for row in experiment['decisions']:
-            if row['point'] == 'entry':
+            if row['point'] == 'first_call':
                 for o in OUTCOMES:
                     cells[row['policy'], row['descriptor']][o] += row[o]
         policies = list(dict.fromkeys(p for p, _ in cells))
