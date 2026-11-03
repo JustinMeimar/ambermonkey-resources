@@ -17,5 +17,18 @@ comparison-cart = "record.py"
 weekend-wayfinder = "record.py"
 paper-trail = "record.py"
 
+speedometer3-hints-off = "record.py"
+jetstream3-hints-off = "record.py"
+workspace-shuffle-hints-off = "record.py"
+media-pinball-hints-off = "record.py"
+wiki-rabbit-hole-hints-off = "record.py"
+cake-quest-hints-off = "record.py"
+compiler-coffee-hints-off = "record.py"
+debugging-detour-hints-off = "record.py"
+headline-hop-hints-off = "record.py"
+comparison-cart-hints-off = "record.py"
+weekend-wayfinder-hints-off = "record.py"
+paper-trail-hints-off = "record.py"
+
 [analyses]
 warmup = "analyze.py"

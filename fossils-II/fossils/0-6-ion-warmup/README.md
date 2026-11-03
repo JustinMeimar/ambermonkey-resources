@@ -19,6 +19,7 @@ fields), then:
 
 ```sh
 fossil bury 0-6-ion-warmup --project ambermonkey-oopsla --variant headline-hop --iterations 1
+fossil bury 0-6-ion-warmup --project ambermonkey-oopsla --variant headline-hop-hints-off --iterations 1
 python3 fossils/0-6-ion-warmup/record.py headline-hop --dry-run
 ```
 
@@ -49,13 +50,16 @@ Every variant runs headless (`MOZ_HEADLESS=1`), routes included, unlike 0-5.
 Live sites may treat a headless browser differently (consent screens, bot
 checks); a launch still fails if any visit is missing or reports an error.
 
-Unlike 0-5 and 0-7, every launch runs with `javascript.options.jithints`
-off, so every script waits for the default Ion threshold and the timeline is
-the unhinted counterfactual. What hints would save is derived from it (the
-`settled` phase) rather than mixed into it. The analysis reports
-`hinted_threshold_requests`, which must be zero. Because 0-7's strongest
-signal is whether an instance was hinted, its predictor outcomes do not
-transfer to this timeline as they stand.
+Each workload has two variants. `<workload>` runs as shipped, with JIT
+hints, like 0-5 and 0-7, so the warmup that remains is measured against what
+ships. `<workload>-hints-off` runs with `javascript.options.jithints` off as a
+control, so every script waits for the default Ion threshold. What hints
+save is the difference between the two variants' lower-tier time, not a
+phase of either. `hinted_threshold_requests` counts requests whose Ion
+threshold hints lowered below the default (zero in the control), and
+`by_threshold` splits every pool by whether the instance's threshold was
+lowered. That is not 0-7's hinted bit, which is whether Baseline code
+existed before the instance's first call, though JIT hints cause both.
 
 Samples carry only a label and a realm, so instances are joined to them by
 `(pid, tid, realm, label)`, and instances sharing that key are excluded
@@ -98,8 +102,8 @@ Per instance that installed, with exclusions counted in instances
   - `feedback`: until the last IC stub attached. Warp needs this feedback,
     so hints cannot remove it; only a template dispatched at the first entry
     can.
-  - `settled`: from there to the instance's first Ion request. This is what
-    hints remove, since they set the threshold to the warm-up count at the
+  - `settled`: from there to the instance's first Ion request. Hints
+    shorten it, since they set the threshold to the warm-up count at the
     last IC stub plus 10 (at least 210 with pretenured allocation sites).
   - `compiling`: first request to link, including the wait for lazy
     linking. Templates remove the backend; hints do not.

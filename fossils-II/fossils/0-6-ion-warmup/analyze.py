@@ -93,6 +93,12 @@ def main():
         'inlined_in_ion': total(i['inlined_in_ion'] for i in instances),
         'after_install_lower': total(i['after_install']['lower'] for i in instances),
         'pools': {pool: by_class(instances, pool) for pool in pools},
+        # Hints lower an instance's Ion threshold below the default.
+        'by_threshold': {
+            'hinted': {pool: by_class([i for i in instances if i['ion_threshold'] != default],
+                                      pool) for pool in pools},
+            'default': {pool: by_class([i for i in instances if i['ion_threshold'] == default],
+                                       pool) for pool in pools}},
         'instance_rows': instances,
     }
     print(json.dumps(metrics, indent=2))

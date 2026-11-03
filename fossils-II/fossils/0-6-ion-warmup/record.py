@@ -24,8 +24,17 @@ PROFILER = {
     'MOZ_PROFILER_STARTUP_INTERVAL': '1',
     'MOZ_PROFILER_STARTUP_ENTRIES': '1GiB',
 }
-# Hints lower Ion thresholds within a runtime; the analysis derives their effect.
-PREFS = {'javascript.options.jithints': 'false'}
+WORKLOADS = ('speedometer3', 'jetstream3', *navbench_routes.routes())
+# Each workload runs as shipped, with JIT hints, and as a control without them.
+HINTS_OFF = '-hints-off'
+
+
+def workload(variant):
+    return variant.removesuffix(HINTS_OFF)
+
+
+def prefs(variant):
+    return {'javascript.options.jithints': 'false'} if variant.endswith(HINTS_OFF) else {}
 
 
 def launch_directory(directory, launch):
@@ -35,7 +44,8 @@ def launch_directory(directory, launch):
 def command(variant, plan, directory):
     extra = {**PROFILER, 'MOZ_PROFILER_SHUTDOWN': str(directory / 'profile.json'),
              'MOZ_HEADLESS': '1'}
-    return capture.browser_command(variant, plan, directory, LOG, extra, PREFS)
+    return capture.browser_command(workload(variant), plan, directory, LOG, extra,
+                                   prefs(variant))
 
 
 def check_coverage(warmup, records, profile):
@@ -51,12 +61,11 @@ def check_coverage(warmup, records, profile):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('variant', choices=('speedometer3', 'jetstream3',
-                                            *navbench_routes.routes()))
+    parser.add_argument('variant', choices=(*WORKLOADS, *(w + HINTS_OFF for w in WORKLOADS)))
     parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
     directory = capture.ROOT / 'artifacts/ion-warmup' / f'{time.time_ns()}-{args.variant}'
-    plan = capture.plan_for(args.variant)
+    plan = capture.plan_for(workload(args.variant))
     commands = {n: command(args.variant, plan, launch_directory(directory, n))
                 for n in range(1, LAUNCHES + 1)}
     if args.dry_run:
@@ -74,7 +83,7 @@ def main():
     directory.mkdir(parents=True)
     metadata = {
         'variant': args.variant, 'directory': str(directory),
-        'workload': plan, 'commands': commands, 'profiler': PROFILER, 'prefs': PREFS,
+        'workload': plan, 'commands': commands, 'profiler': PROFILER, 'prefs': prefs(args.variant),
         **capture.provenance(directory, capture.LIBXUL, ANALYZERS, __file__),
         'started_ns': time.time_ns(),
     }
@@ -83,7 +92,7 @@ def main():
     coverage = {}
     for launch, invocation in commands.items():
         capture_dir = launch_directory(directory, launch)
-        error = capture.run_browser(invocation, capture_dir, env, plan, PREFS)
+        error = capture.run_browser(invocation, capture_dir, env, plan, prefs(args.variant))
         if error:
             sys.exit(f'launch {launch}: {error}')
         records, _ = replay.read_traces(sorted(capture_dir.glob('trace*.moz_log')))
