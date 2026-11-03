@@ -192,8 +192,8 @@ const OUTCOMES = [
   ["false_dispatch", "F", "false dispatch", "--o-F"],
   ["false_deferral", "f", "false deferral", "--o-f"],
   ["true_deferral", "t", "true deferral", "--o-t"],
-  ["never_ion_compiled_dispatch", "N", "never Ion-compiled, dispatched", "--o-N"],
-  ["never_ion_compiled_deferral", "n", "never Ion-compiled, deferred", "--o-n"],
+  ["never_ion_compiled_dispatch", "N", "never Ion-compiled: dispatched, wasted", "--o-N"],
+  ["never_ion_compiled_deferral", "n", "never Ion-compiled: deferred, nothing to serve", "--o-n"],
 ];
 const CODE = Object.fromEntries(OUTCOMES.map(o => [o[1], o]));
 CODE["~"] = ["tie", "~", "tie between outcomes", "--o-tie"];
@@ -278,7 +278,7 @@ function renderRun() {
   const leaves = (f, t) => { const acc = {}; for (const r of selRows) if (match(r, f, t)) addInto(acc, r); return acc; };
   const leafHtml = (f, t, depth, compiled) => {
     const c = leaves(f, t), unc = c.uncovered || {};
-    const items = OUTCOMES.filter(o => o[0].startsWith("never") !== compiled).map(o => [o[2].replace(/^never Ion-compiled, /, ""), c[o[0]] || 0, `var(${o[3]})`]);
+    const items = OUTCOMES.filter(o => o[0].startsWith("never") !== compiled).map(o => [o[2].replace(/^never Ion-compiled: /, ""), c[o[0]] || 0, `var(${o[3]})`]);
     const total = items.reduce((a, x) => a + x[1], 0) || 1, shown = items.filter(x => x[1]);
     return `<div class="tleafrow" style="padding-left:${depth * 18}px"><div class="stack">${shown.map(([l, v, col]) => `<div style="flex-basis:${100 * v / total}%;background:${col}" data-tip="${esc(l)}: ${fmt(v)}"></div>`).join("")}</div>
       <div class="stack-labels">${shown.map(([l, v, col]) => `<span><span class="sw" style="background:${col}"></span>${esc(l)} <b class="mono">${fmt(v)}</b>${share(v, total)}</span>`).join("")}</div></div>`;
@@ -374,7 +374,7 @@ function renderPredictor() {
     { name: "true dispatch", color: "--o-T", values: mine.map(v => v.true_dispatch || 0) },
     { name: "false dispatch", color: "--o-F", values: mine.map(v => v.false_dispatch || 0) },
     { name: "false deferral", color: "--o-f", values: mine.map(v => v.false_deferral || 0) },
-    { name: "never Ion-compiled, dispatched", color: "--o-N", values: mine.map(v => v.never_ion_compiled_dispatch || 0) },
+    { name: "never Ion-compiled: dispatched, wasted", color: "--o-N", values: mine.map(v => v.never_ion_compiled_dispatch || 0) },
   ];
   if (sel !== "oracle|*") series.push({ name: "oracle true dispatch", color: "--faint", dash: true, values: ora.map(v => v.true_dispatch || 0) });
   $("#across").innerHTML = lineChart(series, ps);
