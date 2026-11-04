@@ -1,0 +1,11 @@
+name = "0-6-implied-template-savings"
+description = "Compilation and lower-tier time an infinite Ion template cache with an oracle dispatcher would elide in Speedometer 3, with and without JIT hints, over two profiled launches."
+default_iterations = 1
+allow_failure = false
+
+[variants]
+speedometer3 = "record.py"
+speedometer3-hints-off = "record.py"
+
+[analyses]
+savings = "analyze.py"
