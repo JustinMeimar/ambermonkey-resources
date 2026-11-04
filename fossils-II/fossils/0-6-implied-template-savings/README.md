@@ -41,7 +41,8 @@ fails without a gathered profile or without a guest installation.
 `analysis/launch-N.json`: launch 1 with an empty cache (`online`), and
 launch 2 with an empty cache and with launch 1's templates cached from the
 start (`recorded`). Each compilation decides when its script's lower-tier
-window begins (first Baseline link, or its previous Ion code leaving it).
+window begins: at its first Baseline link (`baseline`) or its first call
+(`first_call`), or when its previous Ion code left it.
 Served there, its compilation and the window's lower-tier JS are elided;
 served only by its request, its compilation is. Elided warmup is reported
 unscaled and for assumed Ion speedups of 3, 5, 10 and infinity, over the

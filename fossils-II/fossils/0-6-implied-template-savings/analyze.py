@@ -29,9 +29,10 @@ def main():
         (out / f'launch-{launch}.json').write_text(json.dumps(result, indent=1) + '\n')
         summary[f'launch-{launch}'] = {
             **{k: v for k, v in result.items() if k not in ('run', 'measured')},
-            **{f'{scope} {pool}': result[scope][pool]['implied']
+            **{f'{scope} {point} {pool}': result[scope][point][pool]['implied']
                for scope in ('run', 'measured') if scope in result
-               for pool in ('online', 'recorded') if pool in result[scope]},
+               for point in savings.DECISION_POINTS
+               for pool in ('online', 'recorded') if pool in result[scope][point]},
         }
     print(json.dumps(summary, indent=2))
 
