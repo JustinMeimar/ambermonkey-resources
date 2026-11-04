@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Backend work of what each instance of the inference run installed, by how
-the templates recorded for it relate to what it installed."""
+"""Export each launch's templates, compilations and profile relations, the
+second launch's profiles also related to the first launch's templates, and
+count templates per function in each launch and across both."""
+from collections import Counter
 import json
 from pathlib import Path
 import sys
@@ -8,47 +10,47 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import record
 
-recurrence = record.capture.load(record.ANALYZERS[0])
-replay = record.capture.load(record.ANALYZERS[-1])
-
-# Recording runs and the inference run, by launch number.
-EXPERIMENTS = {'record 1, infer 2': ([1], 2)}
-# The inference run replayed on its own: templates installed earlier in the
-# same runtime, process, or anywhere in the run.
-ONLINE = ('runtime', 'process', 'run')
+templates = record.capture.load(record.ANALYZERS[-1])
 
 
-def launch(directory, n):
-    records, _ = recurrence.read_traces(
-        sorted(record.launch_directory(directory, n).glob('trace*.moz_log')))
-    return [r for r in records if not r['system']]
+def traces(directory, n):
+    return [str(p) for p in sorted(record.launch_directory(directory, n).glob('trace*.moz_log'))]
 
 
-def of_kind(records, self_hosted):
-    return [r for r in records if bool(r['self_hosted']) == self_hosted]
+def per_function(path):
+    """Distinct templates per function, as a distribution, and the set of
+    template keys per function."""
+    functions = json.loads(path.read_text())
+    keys = {f: set(ts) for f, ts in functions.items()}
+    return Counter(len(ts) for ts in keys.values()), keys
 
 
 def main():
     observation = json.load(sys.stdin)
     report = json.loads(observation['stdout'][-1])
     directory = Path(report['directory'])
-    runs = {n: launch(directory, n) for n in range(1, record.LAUNCHES + 1)}
-    out = {}
-    for kind, self_hosted in (('guest', False), ('self_hosted', True)):
-        out[kind] = {}
-        for name, (recorded, inferred) in EXPERIMENTS.items():
-            out[kind][name] = replay.analyze(
-                of_kind(runs[inferred], self_hosted),
-                [r for n in recorded for r in of_kind(runs[n], self_hosted)])
-        _, inferred = EXPERIMENTS['record 1, infer 2']
-        for scope in ONLINE:
-            out[kind][f'online ({scope})'] = replay.analyze(
-                of_kind(runs[inferred], self_hosted), scope=scope)
-    inference = of_kind(runs[2], False)
-    fingerprint = sum(r['described_us'] - r['ready_us'] for r in inference if r['ready_us'])
-    cpu = sum(max(r['backend_cpu_us'], 0) for r in inference)
-    out['fingerprint_overhead'] = fingerprint / cpu if cpu else 0
-    print(json.dumps(out, indent=2))
+    out = directory / 'analysis'
+    checks = {}
+    # One launch at a time, so that only one launch's records are held.
+    checks['launch-1'] = templates.export(traces(directory, 1), None, str(out / 'launch-1'))
+    checks['launch-2'] = templates.export(traces(directory, 2), traces(directory, 1),
+                                          str(out / 'launch-2'))
+    dist1, keys1 = per_function(out / 'launch-1' / 'templates.json')
+    dist2, keys2 = per_function(out / 'launch-2' / 'templates.json')
+    shared = keys1.keys() & keys2.keys()
+    print(json.dumps({
+        'output': str(out),
+        'checks': checks,
+        'templates_per_function': {'launch-1': dict(sorted(dist1.items())),
+                                   'launch-2': dict(sorted(dist2.items()))},
+        'functions': {'launch-1': len(keys1), 'launch-2': len(keys2), 'both': len(shared)},
+        'templates_of_shared_functions': {
+            'launch-1': sum(len(keys1[f]) for f in shared),
+            'launch-2': sum(len(keys2[f]) for f in shared),
+            'both': sum(len(keys1[f] & keys2[f]) for f in shared),
+        },
+        'shared_functions_with_equal_template_sets': sum(keys1[f] == keys2[f] for f in shared),
+    }, indent=2))
 
 
 if __name__ == '__main__':

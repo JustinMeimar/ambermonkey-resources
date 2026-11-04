@@ -1,11 +1,12 @@
 name = "0-5-ion-templates"
-description = "Backend work of what each instance installed, by whether a recorded template serves it, across independent benchmark and NavBench route launches."
+description = "Every Ion template, profile, readable form and unlink across two independent launches of Speedometer 3, the NavBench routes and two shell controls."
 default_iterations = 1
 allow_failure = false
 
 [variants]
+determinism = "record.py"
+separation = "record.py"
 speedometer3 = "record.py"
-jetstream3 = "record.py"
 workspace-shuffle = "record.py"
 media-pinball = "record.py"
 wiki-rabbit-hole = "record.py"
@@ -18,4 +19,4 @@ weekend-wayfinder = "record.py"
 paper-trail = "record.py"
 
 [analyses]
-recurrence = "analyze.py"
+templates = "analyze.py"
