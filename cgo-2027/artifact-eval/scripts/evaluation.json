@@ -44,12 +44,6 @@
     "artifacts": ["attachment"]
   },
   {
-    "experiment": "7-4-artifact-installation-startup",
-    "iterations": 30,
-    "variants": ["default-no-ion", "aot-corpus-ic", "aot-corpus"],
-    "artifacts": ["startup"]
-  },
-  {
     "experiment": "7-5-indirection-overhead",
     "iterations": 50,
     "variants": ["baseline-jit", "am-rit", "am-rit-nl", "am-rit-nl-vm"],

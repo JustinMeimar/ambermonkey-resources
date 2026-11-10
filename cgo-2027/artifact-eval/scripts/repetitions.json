@@ -1,13 +1,12 @@
 {
   "7-1-corpus-coverage": 1,
-  "7-2-ambermonkey-perf-octane": 10,
-  "7-2-ambermonkey-perf-s3": 10,
-  "7-2-oracle-corpus": 10,
-  "7-3-v8-jitless-comparison": 10,
-  "7-4-artifact-installation-cost": 10,
-  "7-4-artifact-installation-startup": 30,
-  "7-5-indirection-overhead": 50,
-  "7-5-indirection-e2e-s3": 10,
-  "7-6-cross-process-memory-sharing": 3,
+  "7-2-ambermonkey-perf-octane": 1,
+  "7-2-ambermonkey-perf-s3": 1,
+  "7-2-oracle-corpus": 1,
+  "7-3-v8-jitless-comparison": 1,
+  "7-4-artifact-installation-cost": 1,
+  "7-5-indirection-overhead": 10,
+  "7-5-indirection-e2e-s3": 1,
+  "7-6-cross-process-memory-sharing": 1,
   "7-6-binary-size": 1
 }

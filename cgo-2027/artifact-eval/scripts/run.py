@@ -15,7 +15,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 PLAN = json.loads((HERE / 'evaluation.json').read_text())
-PROJECT = Path('/workspace/fossils-I')
+PROJECT = Path('/workspace/evaluation')
 FOSSIL = ['fossil', '--project', 'ambermonkey-cgo']
 
 
@@ -85,7 +85,7 @@ def main():
     config.write_text(''.join(f'artifact_dir = "{run}/artifacts"\n' if line.startswith('artifact_dir') else line
                               for line in config.read_text().splitlines(keepends=True)))
     for entry in PLAN:
-        records = PROJECT / 'fossils' / entry['experiment'] / 'records'
+        records = PROJECT / 'experiments' / entry['experiment'] / 'records'
         (run / 'records' / entry['experiment']).mkdir(parents=True, exist_ok=True)
         if records.is_symlink() or records.exists():
             records.unlink()

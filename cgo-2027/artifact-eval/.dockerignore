@@ -7,3 +7,12 @@
 !releases/
 releases/shell-release.tar.xz
 scripts/repetitions.json
+!scripts/project/
+!scripts/project/**
+!experiments/
+!experiments/**
+experiments/**/records/
+**/__pycache__/
+experiments/**/*.png
+experiments/**/*.pdf
+experiments/**/figures/*.json

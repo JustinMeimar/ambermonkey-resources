@@ -7,19 +7,6 @@ ARG FOSSIL_REV=e4834df886cc0bb6a580b35e2231a6e69317cbb7
 RUN cargo install --locked --root /opt/fossil \
     --git https://github.com/JustinMeimar/fossil.git --rev "$FOSSIL_REV" fossil
 
-#=== Experiment definitions, pinned.
-FROM alpine/git:v2.47.2 AS resources-checkout
-ARG RESOURCES_REV=4a747a93633d3401d12f03bb93be0bd7ea2850c0
-RUN git init /src && cd /src \
-    && git remote add origin https://github.com/JustinMeimar/ambermonkey-resources.git \
-    && git fetch --depth 1 origin "$RESOURCES_REV" && git checkout --detach FETCH_HEAD
-FROM scratch AS resources
-COPY --from=resources-checkout /src/fossils-I /fossils-I
-# fossils-I/scripts is a symlink to ../scripts.
-COPY --from=resources-checkout /src/scripts /scripts
-# Records include the project's git commit.
-COPY --from=resources-checkout /src/.git /.git
-
 #=== Firefox source at the AmberMonkey revision: provides mach raptor/talos and Octane.
 FROM alpine/git:v2.47.2 AS firefox
 ARG FIREFOX_REV=b944ae55957f631191cf6e4337039e5cbea7de42
@@ -85,17 +72,17 @@ RUN mkdir /opt/v8-project \
        > /opt/v8-project/run-chromedriver-nixos.sh \
     && chmod +x /opt/v8-project/*.sh
 
-# Experiment definitions, locked figure dependencies, and project registration.
-COPY --from=resources /fossils-I /workspace/fossils-I
-COPY --from=resources /scripts /workspace/scripts
-COPY --from=resources /.git /workspace/.git
-# Figure scripts re-exec into fossils-I/.venv; put it first on PATH so analyses share it.
-RUN uv sync --project /workspace/fossils-I --locked --no-dev --python /usr/bin/python3 \
+# Locked figure dependencies stay cached when experiment scripts change.
+COPY scripts/project/pyproject.toml scripts/project/uv.lock /workspace/evaluation/
+RUN uv sync --project /workspace/evaluation --locked --no-dev --python /usr/bin/python3
+COPY scripts/project/ /workspace/evaluation/
+COPY experiments/ /workspace/evaluation/experiments/
+RUN ln -s experiments /workspace/evaluation/fossils \
     && mkdir -p /root/.fossil/projects \
-    && ln -s /workspace/fossils-I /root/.fossil/projects/ambermonkey-cgo
+    && ln -s /workspace/evaluation /root/.fossil/projects/ambermonkey-cgo
 
-ENV PATH=/workspace/fossils-I/.venv/bin:$PATH
-COPY scripts/ /workspace/artifact-eval/scripts/
+ENV PATH=/workspace/evaluation/.venv/bin:$PATH
+COPY scripts/run.py scripts/evaluation.json scripts/releases.json /workspace/artifact-eval/scripts/
 COPY README /workspace/artifact-eval/
 WORKDIR /workspace/artifact-eval
 ENTRYPOINT ["python3", "/workspace/artifact-eval/scripts/run.py"]
