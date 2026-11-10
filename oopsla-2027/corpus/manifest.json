@@ -1,0 +1,42 @@
+[
+  {
+    "file": "mehta-2023-reusing-jit.pdf",
+    "source": "/home/justin/Zotero/storage/LIEX2NRK/Mehta et al. - 2023 - Reusing Just-in-Time Compiled Code.pdf",
+    "sha256": "6073530da3fa2f41e57b32807fa7f549adbdfb9454d3333ac34317a95c054720"
+  },
+  {
+    "file": "fluckiger-2020-contextual-dispatch.pdf",
+    "source": "/home/justin/Zotero/storage/RDXJ3MLT/Flückiger et al. - 2020 - Contextual dispatch for function specialization.pdf",
+    "sha256": "0c290277da02f854e3046cf2304e3528254acf7dec18c34ae165eb8b2f0d1b77"
+  },
+  {
+    "file": "pecimuth-2025-optimized-ir.pdf",
+    "source": "/home/justin/Zotero/storage/TLMQA5MT/Pečimúth et al. - 2025 - Reusing Highly Optimized IR in Dynamic Compilation.pdf",
+    "sha256": "6deee271ddbba6b73019800cfa82e1ba0b8a75ea7b4109af15f0c5906280fa08"
+  },
+  {
+    "file": "fluckiger-2022-deoptless.pdf",
+    "source": "/home/justin/Zotero/storage/G6YL27ZZ/Flückiger et al. - 2022 - Deoptless Speculation with Dispatched On-Stack Replacement and Specialized Continuations.pdf",
+    "sha256": "a2113ce638a2ac002fad33b719bd2635de24aaaa62531031b6d79fc7c4ff25f0"
+  },
+  {
+    "file": "pecimuth-2024-reusability.pdf",
+    "source": "/home/justin/Zotero/storage/6W444QY5/Pečimúth et al. - 2024 - An Analysis of Compiled Code Reusability in Dynamic Compilation.pdf",
+    "sha256": "52bf62611b65994c97b17a4a8faa83b7b00f465d73d1abd388a9eb872ae69859"
+  },
+  {
+    "file": "xu-2018-sharejit.pdf",
+    "source": "/home/justin/Zotero/storage/UT7Q8EPN/Xu et al. - 2018 - ShareJIT JIT Code Cache Sharing across Processes and Its Practical Implementation.pdf",
+    "sha256": "7ddf33d2ed4cf5052fe482430c95072fa1c84319eebfdbf16363e09d8fb0bed3"
+  },
+  {
+    "file": "choi-2019-reusable-ic.pdf",
+    "source": "/home/justin/Zotero/storage/SM84BKYZ/Choi et al. - 2019 - Reusable inline caching for JavaScript performance.pdf",
+    "sha256": "92da3f4bf7db3b082d4f57f7d9623c9f05e0e1e842a741fb0769ad111868eb33"
+  },
+  {
+    "file": "kulkarni-2011-policy.pdf",
+    "source": "/home/justin/Zotero/storage/N65IN6K3/Kulkarni - JIT Compilation Policy for Modern Machines.pdf",
+    "sha256": "fe4d4a0ce59b805c39a9f58ed21a4333457b0acb4d67522cc55e9b251c2a88b2"
+  }
+]
