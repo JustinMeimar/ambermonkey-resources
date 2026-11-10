@@ -1,39 +1,49 @@
-# AmberMonkey artifact (CGO 2027)
 
-Reproduces the evaluation (Section 7) of the AmberMonkey paper using prebuilt
-engines. Nothing is compiled except the small Fossil benchmark harness.
+Hello, thank you for evaluating the AmberMonkey artifacts for CGO 2027.
 
-## Requirements
 
-- x86-64 Linux with Docker, ~40 GB free disk, internet access (image build and
-  Raptor page-load recordings).
+=== Requirements
+
+- x86-64 Linux with Docker, ~40 GB free disk.
+
 - A CPU with AVX2 and BMI2 (Intel Haswell 2013 or later, any AMD Zen). The
   prebuilt AOT images contain these instructions, so low-power chips such as
-  Intel Celeron/Atom (e.g. N5095) crash with SIGILL. In a VM, set the CPU type
-  to `host`. `run.py` checks this and exits early on an unsupported CPU.
+  Intel Celeron/Atom (e.g. N5095) crash with SIGILL. In a VM, set the CPU
+  type to `host`. `scripts/run.py` checks this and exits early on an
+  unsupported CPU.
+
 - For `7-5-indirection-overhead`: hardware performance counters visible to
   containers (bare metal or a VM with a virtual PMU).
 
-## Run
+
+=== Reproducing
+
+There is a shell script to drive all experiments. The docker image takes ~30
+minutes on a mid-grade laptop to build. After that, all of the binaries and
+experiments to run will be extracted.
+
 
 ```sh
-./reproduce.sh --list                            # show experiments, variants, repetitions
-./reproduce.sh                                   # run everything (many hours)
+./reproduce.sh --list                            # show experiments
+./reproduce.sh                                   # run everything (~10 hours)
 ./reproduce.sh --only 7-2-ambermonkey-perf-s3    # one experiment (repeatable)
 ./reproduce.sh --only 7-6-binary-size -n 1       # quick check with 1 repetition
-./reproduce.sh --resume run-YYYYMMDD-HHMMSS      # continue a run; passed steps are skipped
+./reproduce.sh --resume run-YYYYMMDD-HHMMSS      # continue a run
 ```
 
-The first call builds the `ambermonkey-artifact` image (about 30 minutes);
-later calls reuse it. Each run writes to `results/run-<timestamp>/`:
+The paper uses `n=10` for most experiments. A reproduction may take upwards
+of ten hours. To cut the time down, or test that the harness is working,
+`./reproduce.sh --n=2` takes a parameter to over-ride the default
+iterations. Just note the results will be higher variance. Note that the
+indirection benchmark has a default iteration of 50, so this should likely
+not be cut down to one in order to save time.
 
-- `artifacts/<experiment>/`: the paper's tables and figures
+=== Repository Layout
+
+- `artifacts/<experiment>/`: contains the paper's tables and figures
 - `status.json`: pass/fail and duration for every step
 - `logs/`: full output of every step
-- `records/`: raw Fossil observations
-
-A step fails if any repetition fails. If a variant fails, its experiment's
-figures are not emitted.
+- `records/`: 
 
 ## Experiments
 
@@ -58,16 +68,3 @@ Not included:
   the 7-3 figures require every variant, 7-3 produces per-variant analyses but
   not its combined figure.
 
-## Contents
-
-| File | Purpose |
-|---|---|
-| `reproduce.sh` | builds the image and runs `run.py` inside it |
-| `run.py` | runs the plan with Fossil: bury, check, analyze, emit |
-| `evaluation.json` | the plan: experiments, variants, repetitions, outputs |
-| `releases.json` | checksums and layout of the prebuilt engines in `releases/` |
-| `Dockerfile` | pinned Fossil, experiment definitions, Firefox harness, engines |
-| `install_releases.py`, `prepare_raptor.py`, `run_talos.py` | image build/runtime helpers |
-
-Engines are unpacked to `/opt/engines/<name>` in the image. Experiment
-definitions live in `/workspace/fossils-I` (from `ambermonkey-resources`).

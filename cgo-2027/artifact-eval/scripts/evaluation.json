@@ -10,13 +10,13 @@
     "experiment": "7-2-ambermonkey-perf-octane",
     "iterations": 10,
     "variants": ["interp-only", "blinterp-only", "aot-corpus-ic", "aot-corpus", "default-no-ion", "default"],
-    "artifacts": ["subtest-bars", "octane-ablation-perf", "perf"]
+    "artifacts": ["subtest-bars", "perf"]
   },
   {
     "experiment": "7-2-ambermonkey-perf-s3",
     "iterations": 10,
     "variants": ["interp-only", "blinterp-only", "aot-corpus-ic", "aot-corpus", "default-no-ion", "default"],
-    "artifacts": ["subtest-bars", "tier-throughput", "s3-ablation-perf", "aot-tradeoff", "perf"]
+    "artifacts": ["subtest-bars", "perf"]
   },
   {
     "experiment": "7-2-oracle-corpus",
@@ -48,13 +48,13 @@
     "experiment": "7-4-artifact-installation-startup",
     "iterations": 30,
     "variants": ["default-no-ion", "aot-corpus-ic", "aot-corpus"],
-    "artifacts": ["startup-bars", "startup"]
+    "artifacts": ["startup"]
   },
   {
     "experiment": "7-5-indirection-overhead",
     "iterations": 50,
     "variants": ["baseline-jit", "am-rit", "am-rit-nl", "am-rit-nl-vm"],
-    "artifacts": ["instruction-overhead", "cycles", "cycles-hbars"]
+    "artifacts": ["instruction-overhead"]
   },
   {
     "experiment": "7-5-indirection-e2e-s3",
@@ -67,7 +67,7 @@
     "experiment": "7-6-cross-process-memory-sharing",
     "iterations": 3,
     "variants": ["interp-only", "default", "default-no-ion", "aot-corpus"],
-    "artifacts": ["aggregate", "composition-bars", "per-proc-pss-lines"]
+    "artifacts": ["per-proc-pss-lines"]
   },
   {
     "experiment": "7-6-binary-size",

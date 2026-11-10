@@ -32,7 +32,7 @@ RUN git init /firefox && cd /firefox \
 FROM ubuntu:24.04 AS engines
 RUN apt-get update && apt-get install --yes --no-install-recommends python3 xz-utils zstd \
     && rm -rf /var/lib/apt/lists/*
-COPY releases.json install_releases.py /tmp/
+COPY scripts/releases.json scripts/install_releases.py /tmp/
 COPY releases/ /tmp/releases/
 RUN python3 /tmp/install_releases.py /tmp/releases /opt/engines
 
@@ -60,8 +60,8 @@ ENV MOZBUILD_STATE_PATH=/root/.mozbuild \
 RUN echo 'mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-x86_64-pc-linux-gnu' > /workspace/raptor.mozconfig
 WORKDIR /workspace/firefox
 RUN ./mach browsertime --setup
-COPY prepare_raptor.py run_talos.py /workspace/artifact-eval/
-RUN ./mach python /workspace/artifact-eval/prepare_raptor.py
+COPY scripts/ /workspace/artifact-eval/scripts/
+RUN ./mach python /workspace/artifact-eval/scripts/prepare_raptor.py
 
 COPY --from=engines /opt/engines /opt/engines
 ENV AMBERMONKEY_BIN_RELEASE=/opt/engines/default-browser-release/dist/bin/firefox \
@@ -71,9 +71,9 @@ ENV AMBERMONKEY_BIN_RELEASE=/opt/engines/default-browser-release/dist/bin/firefo
     AMBERMONKEY_JSSHELL_NATIVE_LINKER=/opt/engines/indirection-native-linker-candidate/js \
     AMBERMONKEY_JSSHELL_NATIVE_LINKER_VALUE_MIRROR=/opt/engines/indirection-native-linker-value-mirror-candidate/js \
     AMBERMONKEY_V8=/opt/v8-project \
-    AMBERMONKEY_TALOS_LAUNCHER=/workspace/artifact-eval/run_talos.py \
-    AMBERMONKEY_RELEASE_MANIFEST=/workspace/artifact-eval/releases.json
-RUN ./mach python /workspace/artifact-eval/run_talos.py --setup-only
+    AMBERMONKEY_TALOS_LAUNCHER=/workspace/artifact-eval/scripts/run_talos.py \
+    AMBERMONKEY_RELEASE_MANIFEST=/workspace/artifact-eval/scripts/releases.json
+RUN ./mach python /workspace/artifact-eval/scripts/run_talos.py --setup-only
 # 7-3 launches Chromium and ChromeDriver through these wrappers.
 RUN mkdir /opt/v8-project \
     && printf '#!/bin/sh\nexec /opt/engines/chromium-no-pgo/chromium/Default/chrome --no-sandbox "$@"\n' \
@@ -92,6 +92,6 @@ RUN uv sync --project /workspace/fossils-I --locked --no-dev --python /usr/bin/p
     && ln -s /workspace/fossils-I /root/.fossil/projects/ambermonkey-cgo
 
 ENV PATH=/workspace/fossils-I/.venv/bin:$PATH
-COPY evaluation.json releases.json run.py README.md /workspace/artifact-eval/
+COPY README.md /workspace/artifact-eval/
 WORKDIR /workspace/artifact-eval
-ENTRYPOINT ["python3", "/workspace/artifact-eval/run.py"]
+ENTRYPOINT ["python3", "/workspace/artifact-eval/scripts/run.py"]

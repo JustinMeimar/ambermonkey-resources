@@ -1,11 +1,8 @@
 *
 !Dockerfile
 !README.md
-!evaluation.json
-!releases.json
-!install_releases.py
-!prepare_raptor.py
-!run_talos.py
-!run.py
+!scripts/
+!scripts/*.py
+!scripts/*.json
 !releases/
 releases/shell-release.tar.xz

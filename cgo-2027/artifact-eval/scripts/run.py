@@ -39,10 +39,13 @@ def main():
     parser.add_argument('--list', action='store_true', help='print the plan and exit')
     parser.add_argument('--only', action='append', metavar='EXPERIMENT',
                         choices=[e['experiment'] for e in PLAN], help='run selected experiments (repeatable)')
-    parser.add_argument('-n', '--iterations', type=int, help="override every experiment's repetition count")
+    parser.add_argument('-n', '--n', '--iterations', dest='iterations', type=int,
+                        help="override every experiment's repetition count (default: experiment plan)")
     parser.add_argument('--resume', metavar='RUN', help='continue a previous run, skipping passed steps')
     parser.add_argument('--timeout', type=int, default=1200, help='seconds per observation (default 1200)')
     args = parser.parse_args()
+    if args.iterations is not None and args.iterations < 1:
+        parser.error('the repetition count must be at least 1')
     plan = [e for e in PLAN if not args.only or e['experiment'] in args.only]
     # The prebuilt AOT images contain AVX2 and BMI2 instructions recorded on the build host.
     flags = set(Path('/proc/cpuinfo').read_text().split())
