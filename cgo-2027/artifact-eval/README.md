@@ -38,28 +38,31 @@ iterations. Just note the results will be higher variance. Note that the
 indirection benchmark has a default iteration of 50, so this should likely
 not be cut down to one in order to save time.
 
-=== Repository Layout
+=== Results
 
-- `artifacts/<experiment>/`: contains the paper's tables and figures
-- `status.json`: pass/fail and duration for every step
-- `logs/`: full output of every step
-- `records/`: 
+Results are written to /results inside the container, mounted to ./results
+beside reproduce.sh on the host. Each run creates a run-YYYYMMDD-HHMMSS
+directory containing:
 
-## Experiments
+  artifacts/<experiment>/  Paper figures and numeric summaries
+  status.json              Pass/fail and duration for each step
+  logs/                    Full output of each step
+  records/                 Raw benchmark observations
 
-| Experiment | Paper | Engines | n |
-|---|---|---|---|
-| 7-1-corpus-coverage | AOT corpus coverage on held-out workloads | AM browser (tp6) | 3 |
-| 7-2-ambermonkey-perf-s3 | Speedometer 3 tier ladder | default + AM browser | 10 |
-| 7-2-ambermonkey-perf-octane | Octane 2 tier ladder | AM jsshell (tp6) | 10 |
-| 7-2-oracle-corpus | Speedometer 3 with oracle corpus | AM browser (oracle) | 10 |
-| 7-3-v8-jitless-comparison | Retained performance vs V8 jitless | AM browsers, AM jsshell, Chromium | 10 |
-| 7-4-artifact-installation-cost | Per-artifact installation cost (Talos) | AM browser | 10 |
-| 7-4-artifact-installation-startup | JetStream 3 startup latency | AM browser | 30 |
-| 7-5-indirection-overhead | Indirection microbenchmarks (perf counters) | 3 AM shells | 50 |
-| 7-5-indirection-e2e-s3 | Indirection overhead on Speedometer 3 | AM browser (oracle) | 10 |
-| 7-6-cross-process-memory-sharing | Content-process PSS/USS | default + AM browser | 3 |
-| 7-6-binary-size | On-disk size of libxul, image, browser | default + AM browser | 1 |
+=== Experiments
+
+Experiment                          n  Description
+7-1-corpus-coverage                 3  Held-out corpus coverage
+7-2-ambermonkey-perf-s3            10  Speedometer 3 performance
+7-2-ambermonkey-perf-octane        10  Octane 2 performance
+7-2-oracle-corpus                  10  Oracle-corpus performance
+7-3-v8-jitless-comparison          10  Performance vs V8 jitless
+7-4-artifact-installation-cost     10  Artifact installation cost
+7-4-artifact-installation-startup  30  JetStream 3 startup latency
+7-5-indirection-overhead           50  Indirection microbenchmarks
+7-5-indirection-e2e-s3             10  End-to-end indirection overhead
+7-6-cross-process-memory-sharing    3  Content-process memory
+7-6-binary-size                     1  Browser, library, and image size
 
 Not included:
 
