@@ -22,3 +22,5 @@
 /releases
 /artifact-eval/releases/
 /artifact-eval/results/
+
+/artifact-eval/experiments/**/records/
