@@ -1,13 +1,13 @@
 # AmberMonkey (CGO 2027) artifact image. Engines come prebuilt from releases/;
-# the only thing compiled here is the Fossil benchmark harness.
+# the only thing compiled here is the benchmark harness.
 
-#=== Fossil benchmark harness, pinned.
+#=== Benchmark harness, pinned.
 FROM rust:1-bookworm AS fossil
 ARG FOSSIL_REV=e4834df886cc0bb6a580b35e2231a6e69317cbb7
 RUN cargo install --locked --root /opt/fossil \
     --git https://github.com/JustinMeimar/fossil.git --rev "$FOSSIL_REV" fossil
 
-#=== Experiment definitions (fossils-I), pinned.
+#=== Experiment definitions, pinned.
 FROM alpine/git:v2.47.2 AS resources-checkout
 ARG RESOURCES_REV=4a747a93633d3401d12f03bb93be0bd7ea2850c0
 RUN git init /src && cd /src \
@@ -17,7 +17,7 @@ FROM scratch AS resources
 COPY --from=resources-checkout /src/fossils-I /fossils-I
 # fossils-I/scripts is a symlink to ../scripts.
 COPY --from=resources-checkout /src/scripts /scripts
-# Fossil stamps each record with the project's git commit.
+# Records include the project's git commit.
 COPY --from=resources-checkout /src/.git /.git
 
 #=== Firefox source at the AmberMonkey revision: provides mach raptor/talos and Octane.
@@ -60,7 +60,7 @@ ENV MOZBUILD_STATE_PATH=/root/.mozbuild \
 RUN echo 'mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-x86_64-pc-linux-gnu' > /workspace/raptor.mozconfig
 WORKDIR /workspace/firefox
 RUN ./mach browsertime --setup
-COPY scripts/ /workspace/artifact-eval/scripts/
+COPY scripts/prepare_raptor.py /workspace/artifact-eval/scripts/
 RUN ./mach python /workspace/artifact-eval/scripts/prepare_raptor.py
 
 COPY --from=engines /opt/engines /opt/engines
@@ -73,16 +73,19 @@ ENV AMBERMONKEY_BIN_RELEASE=/opt/engines/default-browser-release/dist/bin/firefo
     AMBERMONKEY_V8=/opt/v8-project \
     AMBERMONKEY_TALOS_LAUNCHER=/workspace/artifact-eval/scripts/run_talos.py \
     AMBERMONKEY_RELEASE_MANIFEST=/workspace/artifact-eval/scripts/releases.json
+COPY scripts/run_talos.py /workspace/artifact-eval/scripts/
 RUN ./mach python /workspace/artifact-eval/scripts/run_talos.py --setup-only
 # 7-3 launches Chromium and ChromeDriver through these wrappers.
 RUN mkdir /opt/v8-project \
+    && ln -s /opt/engines/v8-d8/d8 /opt/v8-project/d8 \
+    && /opt/v8-project/d8/release/d8 -e 'print(version())' \
     && printf '#!/bin/sh\nexec /opt/engines/chromium-no-pgo/chromium/Default/chrome --no-sandbox "$@"\n' \
        > /opt/v8-project/run-chromium-nixos.sh \
     && printf '#!/bin/sh\nexec /opt/engines/chromedriver-155/chromedriver-linux64/chromedriver "$@"\n' \
        > /opt/v8-project/run-chromedriver-nixos.sh \
     && chmod +x /opt/v8-project/*.sh
 
-# Experiment definitions, their locked figure dependencies, and Fossil registration.
+# Experiment definitions, locked figure dependencies, and project registration.
 COPY --from=resources /fossils-I /workspace/fossils-I
 COPY --from=resources /scripts /workspace/scripts
 COPY --from=resources /.git /workspace/.git
@@ -92,6 +95,7 @@ RUN uv sync --project /workspace/fossils-I --locked --no-dev --python /usr/bin/p
     && ln -s /workspace/fossils-I /root/.fossil/projects/ambermonkey-cgo
 
 ENV PATH=/workspace/fossils-I/.venv/bin:$PATH
-COPY README.md /workspace/artifact-eval/
+COPY scripts/ /workspace/artifact-eval/scripts/
+COPY README /workspace/artifact-eval/
 WORKDIR /workspace/artifact-eval
 ENTRYPOINT ["python3", "/workspace/artifact-eval/scripts/run.py"]

@@ -1,8 +1,9 @@
 *
 !Dockerfile
-!README.md
+!README
 !scripts/
 !scripts/*.py
 !scripts/*.json
 !releases/
 releases/shell-release.tar.xz
+scripts/repetitions.json

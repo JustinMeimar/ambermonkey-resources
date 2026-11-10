@@ -24,11 +24,11 @@
   },
   "am-shell-release-tp6": {
     "archive": "am-shell-release-tp6.tar.xz",
-    "sha256": "19a71044cd24bd1aba62b3788c5ab495c5672bf9bed85b8503e954cb808ca79d",
-    "archive_bytes": 58567736,
+    "sha256": "e9edc6e0d3fcc6efa8a2e6f988cd3b912a3044b64b38c4e21716bbf2e7b994a4",
+    "archive_bytes": 58478044,
     "executable": "js",
     "env": "AMBERMONKEY_JSSHELL_AOT",
-    "description": "AmberMonkey jsshell with the tp6 training-corpus image (firefox tag perf-eval, b0f0c269)."
+    "description": "AmberMonkey jsshell with the tp6 training-corpus image and coverage/timing instrumentation (firefox branch justin/ambermonkey-w-instr, b944ae55957f631191cf6e4337039e5cbea7de42)."
   },
   "am-shell-release-oracle-octane": {
     "archive": "am-shell-release-oracle-octane.tar.xz",
@@ -66,7 +66,9 @@
     "sha256": "916f4c19ae9cba053de21b3415bff89e75f2c998686d5b9f378e475bb4f07441",
     "archive_bytes": 434234136,
     "executable": "chromium/Default/chrome",
-    "exclude": ["chromium/Default/siso.INFO"],
+    "exclude": [
+      "chromium/Default/siso.INFO"
+    ],
     "description": "Chromium 155.0.8042.0 (V8 15.4.80), built without PGO."
   },
   "chromedriver-155": {
@@ -75,5 +77,13 @@
     "archive_bytes": 11870340,
     "executable": "chromedriver-linux64/chromedriver",
     "description": "ChromeDriver matching the Chromium build (Chrome for Testing)."
+  },
+  "v8-d8": {
+    "archive": "d8.tar.zst",
+    "sha256": "14b59df2098cb2671788c268e82701b97c25ecadd99eca24b1228f9f00907167",
+    "archive_bytes": 184169568,
+    "executable": "d8/release/d8",
+    "description": "V8 15.5.0 (candidate), recovered Mozilla linux64-custom-v8 toolchain cached on 2026-09-09.",
+    "source_command": "python3.11 /home/justin/spidermonkey/firefox/mach artifact toolchain --from-build linux64-custom-v8"
   }
 }

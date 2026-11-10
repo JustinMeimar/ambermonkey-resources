@@ -1,10 +1,9 @@
 [
   {
     "experiment": "7-1-corpus-coverage",
-    "iterations": 3,
-    "variants": ["speedometer3", "jetstream3", "tp6_test"],
-    "artifacts": ["baseline-function-table", "baseline-interpreter-table", "ic-table"],
-    "note": "octane2 variant omitted: the packaged jsshell (perf-eval) has no AOT coverage dump."
+    "iterations": 1,
+    "variants": ["speedometer3", "jetstream3", "tp6_test", "octane2"],
+    "artifacts": ["baseline-function-table", "baseline-interpreter-table", "ic-table"]
   },
   {
     "experiment": "7-2-ambermonkey-perf-octane",
@@ -30,13 +29,13 @@
     "iterations": 10,
     "variants": ["speedometer-default", "speedometer-baseline", "speedometer-am", "speedometer-am-oracle",
                  "speedometer-v8-default", "speedometer-v8-jitless",
-                 "octane-default", "octane-baseline", "octane-am", "octane-am-oracle"],
-    "artifacts": [],
+                 "octane-default", "octane-baseline", "octane-am", "octane-am-oracle",
+                 "octane-v8-default", "octane-v8-jitless"],
+    "artifacts": ["performance-retained-hbars"],
     "variant_env": {
       "speedometer-am-oracle": {"AMBERMONKEY_BIN_AOT": "/opt/engines/am-browser-release-oracle-sp3/dist/bin/firefox"},
       "octane-am-oracle": {"AMBERMONKEY_JSSHELL_AOT": "/opt/engines/am-shell-release-oracle-octane/js"}
-    },
-    "note": "octane-v8-* need d8, which is not packaged, and the figures require every variant. Results are the per-variant analyses."
+    }
   },
   {
     "experiment": "7-4-artifact-installation-cost",
