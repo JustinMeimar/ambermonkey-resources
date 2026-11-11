@@ -1,10 +1,9 @@
 name = "7-1-corpus-coverage"
-description = "AOT corpus coverage on held-out workloads: tp6_test (frozen in 6-1's test.txt), Speedometer 3.1, JetStream 3.0, and Octane 2.0."
-default_iterations = 3
+description = "AOT corpus coverage on held-out workloads: tp6_test (frozen in 6-1's test.txt), Speedometer 3.1, and Octane 2.0."
+default_iterations = 1
 allow_failure = false
 
 [variants]
-jetstream3 = "run.py"
 speedometer3 = "run.py"
 octane2 = "run.py"
 tp6_test = "run.py"

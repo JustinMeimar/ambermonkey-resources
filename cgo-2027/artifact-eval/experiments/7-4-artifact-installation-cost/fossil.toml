@@ -5,7 +5,6 @@ allow_failure = false
 
 [variants]
 default-no-ion = "run.py"
-aot-corpus-ic = "run.py"
 aot-corpus = "run.py"
 
 [analyses]

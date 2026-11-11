@@ -5,11 +5,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'common'))
 import subprocess
-from browser import AOT_ONLY, IC_ONLY, NO_REGEX
+from browser import AOT_ONLY, NO_REGEX
 from execution import JIT_ENVIRONMENT, Run, run
 from settings import MOZCONFIG_AOT
 
-environment = {'default-no-ion': {}, 'aot-corpus-ic': IC_ONLY, 'aot-corpus': AOT_ONLY}
+environment = {'default-no-ion': {}, 'aot-corpus': AOT_ONLY}
 launcher = os.environ.get('AMBERMONKEY_TALOS_LAUNCHER')
 argv = ('./mach', 'python', launcher) if launcher else ('./mach', 'talos-test')
 run(Run(

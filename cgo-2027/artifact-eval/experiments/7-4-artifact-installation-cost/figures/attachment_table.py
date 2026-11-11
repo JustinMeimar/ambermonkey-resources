@@ -19,7 +19,6 @@ ROWS = (
     ("ic_stubs", "IC stubs"),
 )
 AOT_VARIANTS = (
-    ("aot-corpus-ic", "AmberMonkey-IC"),
     ("aot-corpus", "AmberMonkey"),
 )
 BASELINE = "default-no-ion"

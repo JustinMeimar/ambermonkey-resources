@@ -20,12 +20,11 @@ ITER_COUNTS = {
     "prebarrier-abi-call": 50_000_000,
     "vm-call": 100_000_000,
     "abi-call": 50_000_000,
-    "arith": 150_000_000,
-    "prop-load": 150_000_000,
-    "array-load": 125_000_000,
 }
 BENCHES = tuple(ITER_COUNTS)
-TARGETED_BENCHES = BENCHES[:7]
+TARGETED_BENCHES = BENCHES
+# Older records also contain control benchmarks absent from the paper.
+LEGACY_CONTROLS = {"arith", "prop-load", "array-load"}
 REQUIRED_EVENTS = ("cycles:u", "instructions:u", "ref-cycles:u")
 BENCHMARK_MARKER = "# benchmark="
 MIN_RUNNING = 99.5
@@ -107,7 +106,7 @@ def observation_text(obs):
 def benchmark_groups(obs):
     groups = split_benchmark_output(observation_text(obs))
     missing = [bench for bench in BENCHES if bench not in groups]
-    extras = sorted(set(groups) - set(BENCHES))
+    extras = sorted(set(groups) - set(BENCHES) - LEGACY_CONTROLS)
     if missing or extras:
         manifest.fail(
             PREFIX,

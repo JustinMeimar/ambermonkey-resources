@@ -86,8 +86,13 @@ def validate_data(data: FigureData, baseline: str = "interp-only") -> None:
                 f"(missing={sorted(missing)}, extra={sorted(extra)})"
             )
 
-    if len(commits) != 1 or "" in commits:
-        message = f"records do not share one valid source commit: {commits}"
+    # Bundled experiments have no Git checkout, so all commits may be empty.
+    # Still reject mixed revisions, including known and unknown provenance.
+    if commits == {""}:
+        print("warning: source commit unavailable in bundled experiment records",
+              file=sys.stderr)
+    if len(commits) != 1:
+        message = f"records do not share one source commit: {commits}"
         if os.environ.get("FOSSIL_FORCE") == "1":
             print(f"warning: {message} (FOSSIL_FORCE=1)", file=sys.stderr)
         else:

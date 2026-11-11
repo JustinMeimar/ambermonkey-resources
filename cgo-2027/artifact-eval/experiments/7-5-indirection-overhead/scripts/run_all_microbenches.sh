@@ -20,9 +20,6 @@ benchmarks=(
   "prebarrier-abi-call|$fossil_dir/microbenches/prebarrier_abi_call.js"
   "vm-call|$fossil_dir/microbenches/vm_call.js"
   "abi-call|$fossil_dir/microbenches/abi_call.js"
-  "arith|$fossil_dir/microbenches/arith.js"
-  "prop-load|$fossil_dir/microbenches/prop_load.js"
-  "array-load|$fossil_dir/microbenches/array_load.js"
 )
 
 for specification in "${benchmarks[@]}"; do

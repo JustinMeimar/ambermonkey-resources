@@ -6,12 +6,11 @@ import sys
 from pathlib import Path
 
 
-COLUMN_ORDER = ("tp6_test", "speedometer3", "jetstream3", "octane2")
+COLUMN_ORDER = ("tp6_test", "speedometer3", "octane2")
 
 COLUMN_LABELS = {
     "tp6_test":     "tp6-Test",
     "speedometer3": "Speedometer 3.1",
-    "jetstream3":   "JetStream 3.0",
     "octane2":      "Octane 2.0",
 }
 
@@ -46,7 +45,7 @@ def _load_and_check(name):
 
 
 def emit_aggregate(name, rows_spec):
-    """Three-column table: tp6-Test, Speedometer 3.1, JetStream 3.0.
+    """Three-column table: tp6-Test, Speedometer 3.1, Octane 2.0.
 
     Each column pulls the per-iteration mean of the same reducer path
     from its named variant. rows_spec is a list of

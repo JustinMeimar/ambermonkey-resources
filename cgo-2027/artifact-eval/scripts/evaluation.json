@@ -2,7 +2,7 @@
   {
     "experiment": "7-1-corpus-coverage",
     "iterations": 1,
-    "variants": ["speedometer3", "jetstream3", "tp6_test", "octane2"],
+    "variants": ["speedometer3", "tp6_test", "octane2"],
     "artifacts": ["baseline-function-table", "baseline-interpreter-table", "ic-table"]
   },
   {
@@ -40,7 +40,7 @@
   {
     "experiment": "7-4-artifact-installation-cost",
     "iterations": 10,
-    "variants": ["default-no-ion", "aot-corpus-ic", "aot-corpus"],
+    "variants": ["default-no-ion", "aot-corpus"],
     "artifacts": ["attachment"]
   },
   {

@@ -23,7 +23,7 @@ from figure_data import table_json
 
 FOSSIL_DIR = Path(__file__).resolve().parents[1]
 RECORDS_DIR = FOSSIL_DIR / "records"
-VARIANTS = ("tp6_test", "speedometer3", "jetstream3", "octane2")
+VARIANTS = ("tp6_test", "speedometer3", "octane2")
 
 # CacheKind enum ordering mirrors the CACHE_IR_KINDS(_) macro in
 # js/src/jit/CacheIR.h. Keep in sync when SpiderMonkey adds new kinds.

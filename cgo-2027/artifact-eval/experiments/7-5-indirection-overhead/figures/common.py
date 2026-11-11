@@ -17,8 +17,8 @@ TARGETED_BENCHES = (
     "vm-call",
     "abi-call",
 )
-CONTROL_BENCHES = ("arith", "prop-load", "array-load")
-BENCHES = TARGETED_BENCHES + CONTROL_BENCHES
+CONTROL_BENCHES = ()
+BENCHES = TARGETED_BENCHES
 BENCH_LABELS = {
     "interrupt-check": "Interrupt",
     "stack-check": "Stack",

@@ -12,9 +12,6 @@ const benchmarks = scriptArgs.length > 0
       "prebarrier_abi_call",
       "vm_call",
       "abi_call",
-      "arith",
-      "prop_load",
-      "array_load",
     ];
 
 for (const benchmark of benchmarks) {
