@@ -3,12 +3,12 @@
 
 \subsection{Abstract}
 
-The artifact reproduces the evaluation in Section~7 from precompiled
-engines. A single Docker image contains the stock and \AM{} builds of Firefox
-and the SpiderMonkey shell, the comparison engines (V8/d8 and JavaScriptCore),
-and a harness that runs each experiment, records raw observations, and emits
-the paper's figures and tables. One script, {\tt reproduce.sh}, builds the
-image and runs any subset of the experiments.
+Our artifact contains everything needed to reproduce the experiments in
+Section~7. We provide a Docker image with precompiled stock and \AM{} builds
+of Firefox and the SpiderMonkey shell, the engines we compare against (V8/d8
+and JavaScriptCore), and a benchmark harness that generates the figures and
+tables reported in the paper. The script {\tt reproduce.sh} builds the image
+and runs all or a subset of the experiments.
 
 \subsection{Artifact check-list (meta-information)}
 
@@ -45,27 +45,29 @@ image and runs any subset of the experiments.
 
 \subsubsection{How to access}
 
-Download the 1.4\,GB archive from the DOI above and extract it. The {\tt README} lists every engine build; their
-checksums are verified when the image is built.
+The artifact is available as a 1.4\,GB archive at the DOI listed above. The
+included {\tt README} lists all engine builds, and their checksums are
+verified when the image is built.
 
 \subsubsection{Hardware dependencies}
 
-The \AM{} images contain AOT code compiled for AVX2 and BMI2; the driver checks
-for both and exits otherwise. The indirection microbenchmarks read retired
-instruction counts, so they need hardware performance counters visible inside
-the container (bare metal, or a VM with a virtual PMU). Throughput results are
-sensitive to frequency scaling; we recommend the {\tt performance} CPU governor.
+The \AM{} builds contain AOT code compiled for AVX2 and BMI2, and the driver
+will exit if either is unavailable. The indirection microbenchmarks measure
+retired instructions and therefore require access to hardware performance
+counters from within the container (i.e., bare metal or a VM with a virtual
+PMU). Since throughput results are sensitive to frequency scaling, we
+recommend using the {\tt performance} CPU governor.
 
 \subsubsection{Software dependencies}
 
-Docker on x86-64 Linux, with network access. The image build installs every
-other dependency, and Raptor fetches the {\tt tp6} page recordings on first
-use.
+The artifact requires Docker on x86-64 Linux with network access. All other
+dependencies are installed when the image is built. Raptor downloads the
+{\tt tp6} page recordings the first time they are used.
 
 \subsubsection{Data sets}
 
-Benchmarks and microbenchmarks are included in the image; the {\tt tp6}
-page recordings are Mozilla's published Raptor recordings.
+All benchmarks and microbenchmarks are included in the image. The {\tt tp6}
+page loads use Mozilla's publicly available Raptor recordings.
 
 \subsection{Installation}
 
@@ -74,8 +76,8 @@ tar xf cgo-2027-ambermonkey-artifact-eval.tar
 cd cgo-2027-ambermonkey-artifact-eval
 ./reproduce.sh --list
 \end{verbatim}
-The first invocation builds the image (about 30 minutes) and prints the
-experiment plan.
+The first invocation builds the Docker image, which takes approximately 30
+minutes, and then prints the list of available experiments.
 
 \subsection{Experiment workflow}
 
@@ -85,13 +87,15 @@ experiment plan.
 ./reproduce.sh --only EXPERIMENT -n 1   # quick check
 ./reproduce.sh --resume run-ID      # continue a run
 \end{verbatim}
-Each run writes {\tt results/run-ID/}, containing figures and tables under
-{\tt artifacts/}, raw observations under {\tt records/}, per-step logs, and a
-{\tt status.json} recording which steps passed. Resuming skips passed steps.
+Results for each run are written to {\tt results/run-ID/}. Figures and tables
+are placed in {\tt artifacts/} and raw measurements in {\tt records/}. The
+directory also contains a log for each step and a {\tt status.json} file
+indicating which steps completed successfully. When a run is resumed, completed
+steps are skipped.
 
 \subsection{Evaluation and expected results}
 
-Each experiment reproduces the following result:
+The experiments correspond to the following results in the paper:
 
 {\small
 \begin{itemize}
@@ -113,21 +117,22 @@ Each experiment reproduces the following result:
 \end{itemize}
 }
 
-Coverage and binary-size results are deterministic. Absolute throughput
-depends on the machine; the claims rest on relative results, which should
-hold: \AM{} improves over interpreter-only on every workload, CacheIR bodies
-provide most of that improvement, \AM{}-Oracle approaches the Baseline JIT,
-and the optimized indirection adds a small instruction overhead.
+The coverage and binary size results are deterministic and should match the
+paper exactly. Absolute throughput numbers will vary across machines, but we
+expect the relative results to hold: \AM{} outperforms the interpreter-only
+configuration on all workloads, most of this improvement comes from the
+CacheIR stub bodies, \AM{}-Oracle performs close to the Baseline JIT, and the
+optimized indirection scheme incurs a small instruction count overhead.
 
 \subsection{Experiment customization}
 
-{\tt scripts/repetitions.json} sets the repetition count per experiment.
-Each experiment is a self-contained directory under {\tt experiments/} whose
-{\tt fossil.toml} declares its variants, analyses, and figure scripts; every
-execution configuration is defined once in
-{\tt scripts/project/configurations.toml}. Engine builds are declared in
-{\tt scripts/releases.json}, so a different build can be substituted by
-replacing its archive and checksum.
+The number of repetitions for each experiment can be changed in
+{\tt scripts/repetitions.json}. Each experiment resides in its own directory
+under {\tt experiments/}, and its {\tt fossil.toml} file specifies the
+variants, analyses, and plotting scripts. Execution configurations are defined
+in {\tt scripts/project/configurations.toml}. Engine builds are listed in
+{\tt scripts/releases.json}; a different build can be used by replacing the
+corresponding archive and checksum.
 
 \subsection{Methodology}
 
