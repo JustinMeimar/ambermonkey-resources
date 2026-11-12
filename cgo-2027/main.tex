@@ -843,6 +843,9 @@ Other systems persist compilation work across executions. Mehta et al. curate an
 SpiderMonkey's structured ICs are well suited to this model because CacheIR separates recurring computation from site-local state, allowing IC bodies to generalize across workloads even when application bodies do not. \AM{} encodes this distinction as a portability test and serves the resulting artifacts through existing compilation and tier-transition interfaces. Other runtimes may expose similar opportunities in fixed IC handlers, interpreters, builtins, or compiler-generated helpers.
 
 
+\appendix
+\input{artifact-appendix.tex}
+
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{refs}
 

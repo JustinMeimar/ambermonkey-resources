@@ -1,0 +1,138 @@
+% Artifact Appendix (ctuning.org AE template), placed before the references.
+\section{Artifact Appendix}
+
+\subsection{Abstract}
+
+The artifact reproduces the evaluation in Section~7 from precompiled
+engines. A single Docker image contains the stock and \AM{} builds of Firefox
+and the SpiderMonkey shell, the comparison engines (V8/d8 and JavaScriptCore),
+and a harness that runs each experiment, records raw observations, and emits
+the paper's figures and tables. One script, {\tt reproduce.sh}, builds the
+image and runs any subset of the experiments.
+
+\subsection{Artifact check-list (meta-information)}
+
+{\small
+\begin{itemize}
+  \item {\bf Program:} Firefox 146.0.1 and its SpiderMonkey shell (stock and
+    \AM{} builds), V8/d8 and Chromium 155, JavaScriptCore; all precompiled.
+  \item {\bf Data set:} Speedometer 3.1, Octane 2.0, Talos {\tt cpstartup},
+    seven indirection microbenchmarks, and recorded {\tt tp6} page loads.
+  \item {\bf Run-time environment:} x86-64 Linux with Docker.
+  \item {\bf Hardware:} x86-64 CPU with AVX2 and BMI2 (Intel Haswell or later,
+    any AMD Zen); hardware performance counters for one experiment.
+  \item {\bf Metrics:} benchmark scores, speedup, IC and Baseline coverage,
+    retired instructions, proportional set size, and binary size.
+  \item {\bf Output:} PDF figures and JSON tables, one directory per
+    experiment.
+  \item {\bf How much disk space required (approximately)?:} 40\,GB.
+  \item {\bf How much time is needed to prepare workflow (approximately)?:}
+    30 minutes to build the image.
+  \item {\bf How much time is needed to complete experiments
+    (approximately)?:} about 10 hours at the paper's repetition counts; under
+    2 hours with one repetition each.
+  \item {\bf Publicly available?:} Yes.
+  \item {\bf Code licenses (if publicly available)?:} \textbf{TODO}; bundled
+    engines retain their upstream licenses.
+  \item {\bf Workflow automation framework used?:} Docker and a Python driver
+    over the Fossil benchmark recorder.
+  \item {\bf Archived (provide DOI)?:}
+    \href{https://doi.org/10.5281/zenodo.24178734}{10.5281/zenodo.24178734}
+\end{itemize}
+}
+
+\subsection{Description}
+
+\subsubsection{How to access}
+
+Download the 1.4\,GB archive from the DOI above and extract it. The {\tt README} lists every engine build; their
+checksums are verified when the image is built.
+
+\subsubsection{Hardware dependencies}
+
+The \AM{} images contain AOT code compiled for AVX2 and BMI2; the driver checks
+for both and exits otherwise. The indirection microbenchmarks read retired
+instruction counts, so they need hardware performance counters visible inside
+the container (bare metal, or a VM with a virtual PMU). Throughput results are
+sensitive to frequency scaling; we recommend the {\tt performance} CPU governor.
+
+\subsubsection{Software dependencies}
+
+Docker on x86-64 Linux, with network access. The image build installs every
+other dependency, and Raptor fetches the {\tt tp6} page recordings on first
+use.
+
+\subsubsection{Data sets}
+
+Benchmarks and microbenchmarks are included in the image; the {\tt tp6}
+page recordings are Mozilla's published Raptor recordings.
+
+\subsection{Installation}
+
+\begin{verbatim}
+tar xf cgo-2027-ambermonkey-artifact-eval.tar
+cd cgo-2027-ambermonkey-artifact-eval
+./reproduce.sh --list
+\end{verbatim}
+The first invocation builds the image (about 30 minutes) and prints the
+experiment plan.
+
+\subsection{Experiment workflow}
+
+\begin{verbatim}
+./reproduce.sh                      # all experiments
+./reproduce.sh --only EXPERIMENT    # one experiment
+./reproduce.sh --only EXPERIMENT -n 1   # quick check
+./reproduce.sh --resume run-ID      # continue a run
+\end{verbatim}
+Each run writes {\tt results/run-ID/}, containing figures and tables under
+{\tt artifacts/}, raw observations under {\tt records/}, per-step logs, and a
+{\tt status.json} recording which steps passed. Resuming skips passed steps.
+
+\subsection{Evaluation and expected results}
+
+Each experiment reproduces the following result:
+
+{\small
+\begin{itemize}
+  \item {\tt 7-1-corpus-coverage}: Table~\ref{tab:coverage}.
+  \item {\tt 7-2-ambermonkey-perf-s3}, {\tt -octane}, {\tt 7-2-oracle-corpus}:
+    Figure~\ref{fig:restricted-perf} and the ablation shares in
+    Section~7.2.
+  \item {\tt 7-3-v8-jitless-comparison}: Figure~\ref{fig:jitless}.
+  \item {\tt 7-3-pbl-comparison}: Octane speedup of PBL and \AM{}-IC over
+    each shell's interpreter.
+  \item {\tt 7-4-artifact-installation-cost}: per-artifact installation
+    versus compilation cost (Section~\ref{sec:installation-cost}).
+  \item {\tt 7-5-indirection-overhead}: Figure~\ref{fig:indirection}.
+  \item {\tt 7-5-indirection-e2e-s3}: end-to-end Speedometer comparison
+    (Section~\ref{sec:indirection-overhead}).
+  \item {\tt 7-6-cross-process-memory-sharing}: Figure~\ref{fig:sp-memory}.
+  \item {\tt 7-6-binary-size}: Table~\ref{tab:image-footprint} and the
+    binary growth figures in Section~7.6.
+\end{itemize}
+}
+
+Coverage and binary-size results are deterministic. Absolute throughput
+depends on the machine; the claims rest on relative results, which should
+hold: \AM{} improves over interpreter-only on every workload, CacheIR bodies
+provide most of that improvement, \AM{}-Oracle approaches the Baseline JIT,
+and the optimized indirection adds a small instruction overhead.
+
+\subsection{Experiment customization}
+
+{\tt scripts/repetitions.json} sets the repetition count per experiment.
+Each experiment is a self-contained directory under {\tt experiments/} whose
+{\tt fossil.toml} declares its variants, analyses, and figure scripts; every
+execution configuration is defined once in
+{\tt scripts/project/configurations.toml}. Engine builds are declared in
+{\tt scripts/releases.json}, so a different build can be substituted by
+replacing its archive and checksum.
+
+\subsection{Methodology}
+
+Submission, reviewing and badging methodology:
+\begin{itemize}
+  \item \url{https://www.acm.org/publications/policies/artifact-review-and-badging-current}
+  \item \url{https://cTuning.org/ae}
+\end{itemize}
