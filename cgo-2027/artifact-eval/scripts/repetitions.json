@@ -4,6 +4,7 @@
   "7-2-ambermonkey-perf-s3": 1,
   "7-2-oracle-corpus": 1,
   "7-3-v8-jitless-comparison": 1,
+  "7-3-pbl-comparison": 1,
   "7-4-artifact-installation-cost": 1,
   "7-5-indirection-overhead": 10,
   "7-5-indirection-e2e-s3": 1,

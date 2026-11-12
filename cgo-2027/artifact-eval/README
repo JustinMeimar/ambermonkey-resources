@@ -15,12 +15,14 @@ several different builds. The full evaluation requires:
       octane.
     - 3 different shell oracle shell builds for measuring the three
       indirection optimizations.  
-    (total = 8 builds)
+    - SpiderMonkey Shell with the Portable Baseline Interpreter (PBL)
+    (total = 9 builds)
 
 In addition to the other engines we compare to:
 
     - Default V8
     - Default D8 (shell)
+    - JavaScriptCore jsc shell (WebKitGTK prebuilt bundle)
 
 Building all of these could take days. To avoid imposing such a burden on
 the evaluator, all the binaries are precompiled. One consequence is that
@@ -75,7 +77,8 @@ Experiment                          n  Description
 7-2-ambermonkey-perf-s3            10  Speedometer 3 performance
 7-2-ambermonkey-perf-octane        10  Octane 2 performance
 7-2-oracle-corpus                  10  Oracle-corpus performance
-7-3-v8-jitless-comparison          10  Performance vs V8 jitless
+7-3-v8-jitless-comparison          10  Performance vs V8 and JSC jitless
+7-3-pbl-comparison                 10  Octane 2 performance vs PBL
 7-4-artifact-installation-cost     10  Artifact installation cost
 7-4-artifact-installation-startup  30  JetStream 3 startup latency
 7-5-indirection-overhead           50  Indirection microbenchmarks

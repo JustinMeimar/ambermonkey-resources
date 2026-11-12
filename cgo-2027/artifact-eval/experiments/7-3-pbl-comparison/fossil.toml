@@ -1,0 +1,23 @@
+name = "7-3-pbl-comparison"
+description = "Octane 2 speedup over each shell's C++ interpreter for the Portable Baseline Interpreter and AmberMonkey (tp6 image), both without runtime codegen."
+default_iterations = 10
+allow_failure = false
+
+[variants]
+interp-only     = "run.py"
+pbl-interp-only = "run.py"
+pbl             = "run.py"
+aot-corpus      = "run.py"
+
+[analyses]
+octane = "analyses/parse_octane.py"
+
+[artifacts.pbl-speedup]
+required-variants = ["*"]
+analysis = "octane"
+script = "figures/pbl_speedup.py"
+
+[artifacts.perf]
+required-variants = ["*"]
+analysis = "octane"
+script = "figures/pbl_table.py"

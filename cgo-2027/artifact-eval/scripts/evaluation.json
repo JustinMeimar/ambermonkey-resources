@@ -30,12 +30,19 @@
     "variants": ["speedometer-default", "speedometer-baseline", "speedometer-am", "speedometer-am-oracle",
                  "speedometer-v8-default", "speedometer-v8-jitless",
                  "octane-default", "octane-baseline", "octane-am", "octane-am-oracle",
-                 "octane-v8-default", "octane-v8-jitless"],
+                 "octane-v8-default", "octane-v8-jitless",
+                 "octane-jsc-default", "octane-jsc-jitless"],
     "artifacts": ["performance-retained-hbars"],
     "variant_env": {
       "speedometer-am-oracle": {"AMBERMONKEY_BIN_AOT": "/opt/engines/am-browser-release-oracle-sp3/dist/bin/firefox"},
       "octane-am-oracle": {"AMBERMONKEY_JSSHELL_AOT": "/opt/engines/am-shell-release-oracle-octane/js"}
     }
+  },
+  {
+    "experiment": "7-3-pbl-comparison",
+    "iterations": 10,
+    "variants": ["interp-only", "pbl-interp-only", "pbl", "aot-corpus"],
+    "artifacts": ["pbl-speedup", "perf"]
   },
   {
     "experiment": "7-4-artifact-installation-cost",

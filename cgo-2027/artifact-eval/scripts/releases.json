@@ -37,6 +37,14 @@
     "executable": "js",
     "description": "AmberMonkey jsshell with the Octane 2 oracle AOT image (firefox tag perf-eval, b0f0c269)."
   },
+  "pbl-shell-release": {
+    "archive": "pbl-shell-release.tar.xz",
+    "sha256": "7bac79f6342e3bda26ff005108a919c8ae52b1ea24fd6da3e34c8c43dc10d751",
+    "archive_bytes": 51882968,
+    "executable": "js",
+    "env": "AMBERMONKEY_JSSHELL_PBL",
+    "description": "jsshell with the Portable Baseline Interpreter and no JIT backend (firefox branch justin/ambermonkey-w-instr, b944ae55957f631191cf6e4337039e5cbea7de42, plus patches/pbl-codegen-none-build-fix.patch; mozconfig shell-release-pbl)."
+  },
   "indirection-rit-candidate": {
     "archive": "indirection-rit-candidate.tar.gz",
     "sha256": "11c680d0a0b47293247c9ed6fc70a254ecd762a2bbf58a0c196855488e4bdb58",
@@ -85,5 +93,14 @@
     "executable": "d8/release/d8",
     "description": "V8 15.5.0 (candidate), recovered Mozilla linux64-custom-v8 toolchain cached on 2026-09-09.",
     "source_command": "python3.11 /home/justin/spidermonkey/firefox/mach artifact toolchain --from-build linux64-custom-v8"
+  },
+  "jsc": {
+    "archive": "jsc-326485.tar.zst",
+    "sha256": "3332b98244fe04f6a1878cf444da0b195bd8ad2cc3a2936a91aef3b73ef43cc8",
+    "archive_bytes": 25947256,
+    "executable": "jsc/jsc",
+    "env": "AMBERMONKEY_JSC",
+    "description": "JavaScriptCore 326485@main, WebKitGTK release jsc bundle (GTK-Linux-64bit-Release-Packaging-Nightly, 2026-11-12), repackaged from zip to tar.zst.",
+    "source_command": "curl -O 'https://webkitgtk.org/jsc-built-products/x86_64/release/326485@main.zip'"
   }
 }

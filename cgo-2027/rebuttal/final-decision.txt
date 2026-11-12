@@ -1,0 +1,16 @@
+@A2
+Administrator·2d
+
+Meta-review:
+
+After discussion and considering the author response, reviewers converged on
+accepting this paper given that the authors perform following changes:
+
+Conduct a comparison with JSC (as proposed) and PBL. While PBL is discussed
+in the related work section and the author response added more context,
+reviewers believe at least including numbers for it to contextualize the
+work makes the comparison more complete. Discuss V8 custom snapshots.
+Correct inaccuracies w.r.t. Weval's IC corpus Adjust figures to avoid
+logarithmic axes if possible. Consider which implementation details in
+Section 5.2 are the most important to present, if space is lacking.
+

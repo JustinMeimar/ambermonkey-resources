@@ -45,6 +45,8 @@ OCTANE_BASELINE = "octane-baseline"
 OCTANE_DEFAULT = "octane-default"
 OCTANE_V8_DEFAULT = "octane-v8-default"
 OCTANE_V8_JITLESS = "octane-v8-jitless"
+OCTANE_JSC_DEFAULT = "octane-jsc-default"
+OCTANE_JSC_JITLESS = "octane-jsc-jitless"
 
 CONFIGS = load_configurations(PROJECT_DIR / "configurations.toml")
 SERIES = (
@@ -52,6 +54,7 @@ SERIES = (
     ("AmberMonkey-Oracle (SM)", "aot-oracle"),
     ("Baseline JIT (SM)", "default-no-ion"),
     ("JITless (V8)", "v8-jitless"),
+    ("JITless (JSC)", "jsc-jitless"),
 )
 LOCAL_FONT_SCALE = 1.08
 
@@ -86,6 +89,7 @@ validate_records(
     "Octane SpiderMonkey comparison",
 )
 validate_records(data, (OCTANE_V8_DEFAULT, OCTANE_V8_JITLESS), "Octane V8 comparison")
+validate_records(data, (OCTANE_JSC_DEFAULT, OCTANE_JSC_JITLESS), "Octane JSC comparison")
 
 rng = np.random.default_rng(0)
 speedometer = (
@@ -93,15 +97,17 @@ speedometer = (
     retained(data, SP3_ORACLE, SP3_DEFAULT, rng),
     retained(data, SP3_BASELINE, SP3_DEFAULT, rng),
     retained(data, SP3_V8_JITLESS, SP3_V8_DEFAULT, rng),
+    None,  # JSC is measured on Octane only.
 )
 octane = (
     retained(data, OCTANE_AM, OCTANE_DEFAULT, rng),
     retained(data, OCTANE_ORACLE, OCTANE_DEFAULT, rng),
     retained(data, OCTANE_BASELINE, OCTANE_DEFAULT, rng),
     retained(data, OCTANE_V8_JITLESS, OCTANE_V8_DEFAULT, rng),
+    retained(data, OCTANE_JSC_JITLESS, OCTANE_JSC_DEFAULT, rng),
 )
 
-fig, ax = plt.subplots(figsize=figure_size("single", 1.92))
+fig, ax = plt.subplots(figsize=figure_size("single", 2.3))
 centers = np.arange(len(SERIES))[::-1]
 centers[-1] -= 0.03
 bar_height = 0.268
@@ -113,10 +119,22 @@ for center, (label, slug), speedometer_result, octane_result in zip(
 ):
     color = CONFIGS[slug]["color"]
     edgecolor = darken_color(color)
-    for (value, lower_error, upper_error), y, hatch, facecolor in (
+    for result, y, hatch, facecolor in (
         (speedometer_result, center + offset, "", color),
         (octane_result, center - offset, "////", lighten_color(color)),
     ):
+        if result is None:
+            ax.text(
+                1.0,
+                y,
+                "n/a",
+                ha="left",
+                va="center",
+                fontsize=FONT_SIZES["annotation"] * LOCAL_FONT_SCALE,
+                color="#777777",
+            )
+            continue
+        value, lower_error, upper_error = result
         ax.barh(
             y,
             value,
@@ -200,5 +218,5 @@ fig.legend(
     borderpad=0,
     fontsize=FONT_SIZES["legend"] * LOCAL_FONT_SCALE,
 )
-fig.subplots_adjust(left=0.08, right=0.98, bottom=0.25, top=0.96)
+fig.subplots_adjust(left=0.08, right=0.98, bottom=0.21, top=0.965)
 save_png_and_pdf(fig, (Path(sys.argv[1]) / "performance-retained-hbars.pdf"))

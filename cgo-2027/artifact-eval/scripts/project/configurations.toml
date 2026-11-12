@@ -20,6 +20,20 @@ prose = "interpreter-only"
 color = "#7A7A7A"
 order = 1
 
+[pbl-interp-only]
+long  = "Interpreter only (PBL build)"
+short = "IO-PBL"
+prose = "interpreter-only in the PBL build"
+color = "#A6A6A6"
+order = 1.25
+
+[pbl]
+long  = "Portable Baseline Interpreter"
+short = "PBL"
+prose = "PBL"
+color = "#35978F"
+order = 1.5
+
 [blinterp-only]
 long  = "AmberMonkey-Empty"
 short = "AM-∅"
@@ -82,3 +96,17 @@ short = "V8"
 prose = "V8 default"
 color = "#5AAE61"
 order = 10
+
+[jsc-jitless]
+long  = "JSC --useJIT=false"
+short = "JSC-JL"
+prose = "JSC without JIT"
+color = "#8C510A"
+order = 11
+
+[jsc-default]
+long  = "JSC default"
+short = "JSC"
+prose = "JSC default"
+color = "#DFC27D"
+order = 12

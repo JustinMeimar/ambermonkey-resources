@@ -23,6 +23,8 @@ OCTANE_VARIANTS = {
     "octane-default",
     "octane-v8-default",
     "octane-v8-jitless",
+    "octane-jsc-default",
+    "octane-jsc-jitless",
 }
 SYNTHETIC_PREFIX = "FOSSIL_SYNTHETIC_METRICS="
 
@@ -35,12 +37,14 @@ def parse_octane(observation, m):
     if not isinstance(command, str) or not command:
         manifest.fail(PREFIX, f"{variant}: manifest command is missing")
 
-    v8 = variant.startswith("octane-v8-")
-    jitless = "--jitless" in command
-    if variant == "octane-v8-jitless" and not jitless:
-        manifest.fail(PREFIX, f"{variant}: --jitless is missing")
-    if variant == "octane-v8-default" and jitless:
-        manifest.fail(PREFIX, f"{variant}: unexpected --jitless")
+    engine = variant.split("-")[1] if variant.startswith(("octane-v8-", "octane-jsc-")) else "spidermonkey"
+    jitless = "--jitless" in command or "--useJIT=false" in command
+    if variant.endswith("-jitless") and not jitless:
+        manifest.fail(PREFIX, f"{variant}: JIT-disabling flag is missing")
+    if variant in {"octane-v8-default", "octane-jsc-default"} and jitless:
+        manifest.fail(PREFIX, f"{variant}: unexpected JIT-disabling flag")
+    if variant == "octane-jsc-jitless" and "--useRegExpJIT=false" not in command:
+        manifest.fail(PREFIX, f"{variant}: --useRegExpJIT=false is missing")
     if variant in {"octane-am", "octane-am-oracle"}:
         for flag in ("--aot", "--aot-only", "--no-ion", "--wasm-compiler=none"):
             if flag not in command:
@@ -59,7 +63,6 @@ def parse_octane(observation, m):
     iteration = observation.get("iteration")
     if not isinstance(iteration, int) or iteration < 1:
         manifest.fail(PREFIX, f"invalid observation iteration {iteration!r}")
-    engine = "v8" if v8 else "spidermonkey"
     sample = {"score": score, "workload_scores": workload_scores}
     return {
         "score": score,
