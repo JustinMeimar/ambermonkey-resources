@@ -1,3 +1,0 @@
-name = "ambermonkey-cgo"
-description = "AmberMonkey: AOT Baseline JIT sharing"
-artifact_dir = "/results/artifacts"
