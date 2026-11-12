@@ -14,7 +14,7 @@ and runs all or a subset of the experiments.
 
 {\small
 \begin{itemize}
-  \item {\bf Program:} Firefox 146.0.1 and its SpiderMonkey shell (stock and
+  \item {\bf Program:} Firefox 153.0a1 and its SpiderMonkey shell (stock and
     \AM{} builds), V8/d8 and Chromium 155, JavaScriptCore; all precompiled.
   \item {\bf Data set:} Speedometer 3.1, Octane 2.0, Talos {\tt cpstartup},
     seven indirection microbenchmarks, and recorded {\tt tp6} page loads.
@@ -32,7 +32,7 @@ and runs all or a subset of the experiments.
     (approximately)?:} about 10 hours at the paper's repetition counts; under
     2 hours with one repetition each.
   \item {\bf Publicly available?:} Yes.
-  \item {\bf Code licenses (if publicly available)?:} \textbf{TODO}; bundled
+  \item {\bf Code licenses (if publicly available)?:} MIT for the evaluation scripts; bundled
     engines retain their upstream licenses.
   \item {\bf Workflow automation framework used?:} Docker and a Python driver
     over the Fossil benchmark recorder.
@@ -47,7 +47,9 @@ and runs all or a subset of the experiments.
 
 The artifact is available as a 1.4\,GB archive at the DOI listed above. The
 included {\tt README} lists all engine builds, and their checksums are
-verified when the image is built.
+verified when the image is built. The archive also contains the \AM{}
+source, as a patch series against upstream Firefox, and the source of the
+benchmark harness.
 
 \subsubsection{Hardware dependencies}
 
