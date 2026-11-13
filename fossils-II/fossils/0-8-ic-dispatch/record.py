@@ -11,6 +11,9 @@ import time
 ROOT = Path(os.environ.get('FIREFOX_ROOT', '/home/justin/spidermonkey/firefox'))
 OBJDIR = ROOT / 'build-browser-release-aot'
 BROWSER = OBJDIR / 'dist/bin/firefox'
+# Isolated content keeps the Spectre mitigations it starts with, so every
+# process attaches stubs compiled under the context its guards name.
+PREFS = ['javascript.options.spectre.disable_for_isolated_content=false']
 IMAGE = {'JIT_OPTION_useAOTImage': 'true', 'JIT_OPTION_useAOTBaseline': 'false'}
 VARIANTS = {
     'runtime': {},
@@ -25,6 +28,7 @@ VARIANTS = {
 def raptor_command(environment):
     return ['./mach', 'raptor', '-t', 'speedometer3', '--app', 'firefox',
             '--binary', str(BROWSER), '--browser-cycles', '1', '--page-cycles', '1',
+            *(arg for pref in PREFS for arg in ('--setpref', pref)),
             *(arg for key, value in {'MOZ_HEADLESS': '1', **environment}.items()
               for arg in ('--setenv', f'{key}={value}'))]
 
