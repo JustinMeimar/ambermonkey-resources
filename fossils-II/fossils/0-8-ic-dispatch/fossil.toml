@@ -1,0 +1,17 @@
+name = "0-8-ic-dispatch"
+description = "Speedometer 3 under each guarded IC dispatch policy of the AOT image: indirect, top 1, top 2 and 80% coverage, shared per op or private per Baseline IC site."
+default_iterations = 5
+allow_failure = false
+
+[variants]
+runtime = "record.py"
+aot-0 = "record.py"
+aot-1 = "record.py"
+aot-2 = "record.py"
+aot-d = "record.py"
+aot-1-site = "record.py"
+aot-2-site = "record.py"
+aot-d-site = "record.py"
+
+[analyses]
+speedometer3 = "analyze.py"

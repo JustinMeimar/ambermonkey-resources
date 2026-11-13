@@ -1,0 +1,78 @@
+# Guarded IC dispatch on Speedometer 3
+
+Whether guarding the common stubs of each op's IC call recovers the cost of
+the indirect jump through the stub, in Speedometer 3 on the release AOT
+browser (`justin/ambermonkey-ic-devirtualization`). Each Baseline
+Interpreter and Baseline IC call goes to its op's dispatch, which compares
+the stub's code with up to four guarded stub bodies in the image and jumps
+directly on a match, or through the stub otherwise.
+
+## Variants
+
+All variants run the full tier stack, Ion included, headless, one launch per
+observation.
+
+- `runtime`: no image; the interpreter and every stub are generated at
+  runtime.
+- `aot-0`: the image, with every IC call indirect.
+- `aot-1`, `aot-2`: the image, guarding each op's one or two most common
+  stub bodies.
+- `aot-d`: the image, guarding the fewest bodies that cover 80% of the
+  op's profiled calls, at most four.
+- `aot-N-site`: as `aot-N`, but each Baseline IC site emits a private copy
+  of its op's dispatch, so its guards keep their own branch history. The
+  Baseline Interpreter's dispatch is still shared.
+
+The image holds the Baseline Interpreter, the IC stubs and the dispatches
+only, and is the same binary in every `aot-*` variant. Baseline functions
+are compiled at runtime (`useAOTBaseline` is off, so they never probe the
+image) and call the image's dispatches.
+
+## Preparing the browser
+
+Guards come from one profile of Speedometer 3 itself. One recording launch
+captures the interpreter and each dispatch under every IC dispatch
+configuration, so all variants share the same image. The recording also
+captures Baseline functions; they are left out of the image.
+
+```sh
+just build build-browser-release-aot
+./prepare.py profile /tmp/sp3-ic-profile
+python3 js/src/jit/aot/SelectAOTICDispatch.py aggregate /tmp/sp3-ic-profile \
+    -o js/src/jit/aot/ICDispatchProfile.tsv
+just build build-browser-release-aot
+./prepare.py record /tmp/sp3-corpus
+mkdir /tmp/sp3-corpus-ic
+find /tmp/sp3-corpus -maxdepth 1 -type f ! -name 'blfun-*' -exec ln {} /tmp/sp3-corpus-ic/ \;
+MOZCONFIG=../ambermonkey/mozconfigs/browser-release-aot.mozconfig \
+    ./mach ambermonkey pack --corpus /tmp/sp3-corpus-ic
+just build build-browser-release-aot
+```
+
+Relink with `just build`, not `mach ambermonkey build-image`: the latter runs
+under a different mach virtualenv, whose `PATH` lands in `autoconf.mk` and
+forces a full rebuild.
+
+The profile and recording launches disable the content sandbox so that
+content processes can write to `/tmp`; measured launches keep it.
+
+Isolated content processes turn the Spectre mitigations off after the JIT
+runtime starts, which changes the identity of every IC stub. Dispatches are
+recorded and installed for each IC context a process reaches, but the
+Baseline Interpreter is loaded once at startup, so its guards name stubs
+compiled with the mitigations on.
+
+## Running
+
+```sh
+fossil bury 0-8-ic-dispatch --project ambermonkey-oopsla --variant runtime
+fossil bury 0-8-ic-dispatch --project ambermonkey-oopsla --variant aot-0
+...
+```
+
+`analyze.py` reports the score, the total and each workload's total.
+
+## Caveats
+
+The profile is in-sample: the guards were selected on the workload being
+measured.
