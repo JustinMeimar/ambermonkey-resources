@@ -12,6 +12,8 @@ ac_add_options --enable-build-backends=CompileDB,RecursiveMake
 ac_add_options --enable-jitspew
 
 ac_add_options --enable-aot
+ac_add_options --host=x86_64-unknown-linux-gnu
+ac_add_options --target=x86_64-unknown-linux-gnu
 
 mk_add_options MOZ_PARALLEL_BUILD=12
 mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/build-shell-debug-aot

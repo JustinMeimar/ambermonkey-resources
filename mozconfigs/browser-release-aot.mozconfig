@@ -14,7 +14,9 @@ ac_add_options --enable-build-backends=CompileDB,RecursiveMake
 
 ac_add_options --without-wasm-sandboxed-libraries
 ac_add_options --enable-aot
+ac_add_options --host=x86_64-unknown-linux-gnu
+ac_add_options --target=x86_64-unknown-linux-gnu
 ac_add_options --with-libclang-path="$LIBCLANG_PATH"
 
-mk_add_options MOZ_PARALLEL_BUILD=12
+mk_add_options MOZ_PARALLEL_BUILD=10
 mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/build-browser-release-aot
