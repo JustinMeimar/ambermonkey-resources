@@ -56,11 +56,13 @@ forces a full rebuild.
 The profile and recording launches disable the content sandbox so that
 content processes can write to `/tmp`; measured launches keep it.
 
-Isolated content processes turn the Spectre mitigations off after the JIT
-runtime starts, which changes the identity of every IC stub. Dispatches are
-recorded and installed for each IC context a process reaches, but the
-Baseline Interpreter is loaded once at startup, so its guards name stubs
-compiled with the mitigations on.
+Every launch sets `javascript.options.spectre.disable_for_isolated_content`
+to false. Isolated content otherwise turns the Spectre mitigations off after
+the JIT runtime starts, which changes the identity of every IC stub; the
+Baseline Interpreter, loaded at startup, would keep guards naming stubs that
+content never attaches. With the mitigations on throughout, one IC context
+serves every process and every guard can hit. Absolute scores are therefore
+below those of a shipping configuration, in every variant alike.
 
 ## Running
 
