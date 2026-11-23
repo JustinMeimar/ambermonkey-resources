@@ -1,0 +1,11 @@
+name = "0-10-mono-baseline-octane"
+description = "The Octane benchmarks of 0-9-ic-regions-octane, in the shell with Ion and JIT hints off, under the Baseline tiers alone, with and without monomorphic Baseline code."
+default_iterations = 5
+allow_failure = false
+
+[variants]
+baseline = "record.py"
+mono = "record.py"
+
+[analyses]
+octane = "analyze.py"

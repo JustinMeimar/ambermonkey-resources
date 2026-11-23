@@ -2,3 +2,7 @@
 # Requires latexmk and a TeX installation with the acmart class.
 build:
     latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+
+# Remove LaTeX build byproducts, keeping main.tex and main.pdf.
+clean:
+    find . -maxdepth 1 -name 'main.*' ! -name main.tex ! -name main.pdf -delete

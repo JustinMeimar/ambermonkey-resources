@@ -11,6 +11,7 @@ import time
 ROOT = Path(os.environ.get('FIREFOX_ROOT', '/home/justin/spidermonkey/firefox'))
 OBJDIR = ROOT / 'build-browser-release-aot'
 BROWSER = OBJDIR / 'dist/bin/firefox'
+RUNS = Path(__file__).resolve().parents[3] / 'oopsla-2027/artifacts/0-8-ic-dispatch/runs'
 # Isolated content keeps the Spectre mitigations it starts with, so every
 # process attaches stubs compiled under the context its guards name.
 PREFS = ['javascript.options.spectre.disable_for_isolated_content=false']
@@ -19,6 +20,8 @@ VARIANTS = {
     'runtime': {},
     **{f'aot-{policy}': {**IMAGE, 'JIT_OPTION_aotICDispatch': policy}
        for policy in ('0', '1', '2', 'd')},
+    'aot-d-max-8': {**IMAGE, 'JIT_OPTION_aotICDispatch': 'd8'},
+    'aot-d-max-16': {**IMAGE, 'JIT_OPTION_aotICDispatch': 'd16'},
     **{f'aot-{policy}-site': {**IMAGE, 'JIT_OPTION_aotICDispatch': policy,
                               'JIT_OPTION_aotICDispatchPerSite': 'true'}
        for policy in ('1', '2', 'd')},
@@ -58,7 +61,7 @@ def main():
     parser.add_argument('variant', choices=VARIANTS)
     parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
-    directory = ROOT / 'artifacts/ic-dispatch' / f'{time.time_ns()}-{args.variant}'
+    directory = RUNS / f'{time.time_ns()}-{args.variant}'
     command = raptor_command(VARIANTS[args.variant])
     if args.dry_run:
         print(json.dumps({'directory': str(directory), 'command': command}, indent=2))

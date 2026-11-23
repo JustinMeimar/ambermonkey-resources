@@ -19,6 +19,7 @@ observation.
   stub bodies.
 - `aot-d`: the image, guarding the fewest bodies that cover 80% of the
   op's profiled calls, at most four.
+- `aot-d-max-8`, `aot-d-max-16`: as `aot-d`, but at most eight or sixteen.
 - `aot-N-site`: as `aot-N`, but each Baseline IC site emits a private copy
   of its op's dispatch, so its guards keep their own branch history. The
   Baseline Interpreter's dispatch is still shared.
@@ -73,6 +74,27 @@ fossil bury 0-8-ic-dispatch --project ambermonkey-oopsla --variant aot-0
 ```
 
 `analyze.py` reports the score, the total and each workload's total.
+
+Each launch writes its raptor log and Perfherder data under
+`oopsla-2027/artifacts/0-8-ic-dispatch/runs/`.
+
+## Results
+
+Records of 2026-11-13, 12 launches each, browser built from
+`justin/ambermonkey-ic-devirtualization` at `34ed886fc334`. Only `aot-0`,
+`aot-d` and `aot-d-site` have records.
+
+| variant      | score        | vs `aot-0` |
+|--------------|--------------|------------|
+| `aot-0`      | 12.36 ± 0.21 |            |
+| `aot-d`      | 12.47 ± 0.04 | +0.8%      |
+| `aot-d-site` | 12.07 ± 0.05 | -2.4%      |
+
+The first `aot-0` launch scored 11.72; without it `aot-0` is 12.42 and
+`aot-d` is +0.4%. The largest per-workload differences of `aot-d` are
+TodoMVC-React-Redux (-6.4%), TodoMVC-Angular-Complex-DOM (-4.3%) and
+TodoMVC-React-Complex-DOM (-3.9%); `aot-d-site` is slower on the same
+workloads and TodoMVC-Vue, by 4.6% to 7.8%.
 
 ## Caveats
 
