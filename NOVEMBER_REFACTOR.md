@@ -1,0 +1,97 @@
+AmberMonkey November refactor. Base: justin/ambermonkey-v157 (diff against justin/v157-base). Guarded devirtualization (justin/ambermonkey-ic-devirtualization) is a one-off experiment, not folded in.
+
+-[x] On-stack static interpreter frames: instrumenting copies the static interpreter (a plain byte copy now that link sites are gone) and moves on-stack return addresses by the copy's offset
+-[x] On-stack static baseline functions under the profiler: survivors of the enable-time discard get a copy with its own preamble; frames patched per frame as debug mode OSR does
+-[x] Link sites: static code reaches every slot through the table; AOTLinkSyms-inl.h, the relocation list, islands and slot hashes are gone (1ef63ac41b2c)
+-[x] AOTABIFns.tbl duplicates the upstream ABI function lists: fill slots from them plus enumerated computed targets (4caf962cfb6c)
+-[x] Atom slots: permanent atoms held directly, no traced roots (95512fc43394)
+-[ ] Measure the link site removal: class guards and ABI calls in static code pay a table load again
+-[x] Preamble registry: each BaselineScript holds its entry (method or preamble), the interpreter holds its own; lazy link and generator throw resume now enter through it (637e57969af6)
+-[ ] Interpreter entry trampolines (perf only) bake the interpreter entry address; retarget or drop them when the interpreter is copied
+-[ ] Confirm capture refuses an interpreter or baseline function recorded with the profiler or LCov on; copies assume every toggle starts off
+-[ ] Frame patching (like debug mode OSR) misses a wasm frame returning into a copied baseline frame; a JS frame directly under wasm would need the wasm return address slot
+-[ ] Static code for self-hosted cache scripts is allocated in the script zone but shared across zones through the cache; upstream allocates shared code in the atoms zone
+-[x] Per-runtime profiler state for shared code: staticCodeProfilerOn_ lives on JitRuntime, so runtimes sharing the same bytes can disagree; goes away with the item above
+-[x] StaticMprotect drops PROT_EXEC: making shared pages RW while another thread (worker) runs them faults; goes away once static code is never patched
+-[x] Profiler double toggle: enabling the profiler under a real image regenerates the interpreter already instrumented, then toggles it again; debug assert in basic/bug908915.js with --aot, harmless in release; goes away with the first item
+-[ ] Confirm workers install the AOT interpreter: decides how severe the two items above are today
+-[x] Interpreter key disableInlining: emit trial inlining check behind a runtime flag load, drop from key
+-[x] Interpreter key baselineJit: emit warm-up counter behind a runtime flag load, drop from key
+-[x] Interpreter key baselineBatching: emit both queue and direct compile paths behind a runtime flag, drop from key
+-[x] Interpreter key baselineQueueCapacity: load through a slot like branchWarmUpThreshold does, drop from key
+-[x] Baseline function key Ion fields: not redundant, they shape the per loop head warm-up deltas; key now holds the deltas themselves
+-[x] Baseline function key disableInlining: same treatment as the interpreter
+-[x] Baseline function key baseWarmUpThreshold: subsumed by the warm-up deltas
+-[x] Profiling in common key prefix: only BaselineFunction uses it; move it into that kind's case
+-[x] IC stub key duplicates metadata: cacheKind, stubDataOffset, cacheIRCode, fieldTypes are in both key and metadata, and the loader rebuilds the key from that metadata, so only the context prefix is really compared; reconsider
+-[x] Build identity stored three times: image header, every blob header, every key; keep one
+-[x] AOTICContext bitmask: third hand-written copy of the mitigation flags; derive from one field list
+-[x] Schema half owns the key: compilation_key in AOTImageSchema.yaml is never generated from, only checked by AOTImageFormat.validate; either generate WriteAOTKey_<Kind> from it or delete it and validate()
+-[x] Single shared interpreter: interpreter key is empty, so the packer keeps one and rejects a differing second
+-[ ] Interpreter option loads: baselineJit, disableInlining and baselineBatching are now three slot loads per prologue and loop head in AOT code; fold into one mirrored bitmask if it shows
+-[ ] Measure AOT tax on v157: no AOT vs stock Speedometer 3 number since July (about 0.9%); establish it before any perf experiment
+-[ ] blinterp-eager by default: measure once the shared interpreter is in
+-[ ] Full IC corpus experiment: oracle corpus covering the whole stub universe (PBL scale, about 2.1K); stub code cache is per zone with weak values so it never carries across zones, workers or GCs
+-[ ] FindAOTArtifact linear scan: every Baseline compile scans all blobs; replace with a hashed or sorted lookup, matters for the full corpus
+-[x] Preamble trampoline lookup: gone with the registry
+-[x] Entry field: a traced JitCode, equal to the method for runtime code; non-AOT builds alias it to the method
+-[ ] Slot identity by pointer value: findSlot returns the first slot with a matching value, so one-past-end slots alias the next array's begin; identify slots by name at the call site
+-[ ] findSlot is a linear scan over about 900 slots at codegen time: goes away with name-based slots
+-[ ] Uninterposed jump(JitCode*): forces isAOT branches in BaselineCodeGen (debug trap handler); intercept in the MacroAssembler
+-[ ] Uninterposed AbsoluteAddress operands: forces isAOT branches in loadRuntimeFuse, guardRuntimeFuse, tryFastAtomize; intercept in the MacroAssembler
+-[ ] isAOT in x64 IsAddressImmediate conditions: remove via interception
+-[ ] debugAssertObjectHasClass silently skipped under AOT: fix or make it work through the table
+-[ ] isAOT and ifdef audit: about 157 added ENABLE_JS_AOT lines and 31 isAOT calls in upstream files; drive toward zero in toplevel codegen
+-[ ] BaselineCodeGen AOT branches: emitProfilerExitFrame, emitDispatch, table entry size, generate early return; reconsider each
+-[ ] CallRegExpStub isAOT branch in BaselineCacheIRCompiler: reconsider
+-[ ] ICCacheIRStub::jitCode_: extra word per stub in AOT builds; runtime stubs could derive it
+-[x] CacheIRStubKey context default member initializer reads a global: pass it explicitly
+-[x] interpreterCaptureState_: state machine plus reset guard for a function with one caller; delete
+-[x] TryLoadAOTICStubs return value: now InstallAOTICStubs, false only on reported OOM, and the caller propagates it
+-[x] TryLoadAOTICStubs decode failure spews and continues: embedded image is trusted, assert
+-[x] AOTImage::fromBytes: rejects empty or other-build images, asserts the rest (b60723572af3)
+-[x] Decode functions: bounds are release asserts, false only on OOM (b60723572af3)
+-[x] GenerateBaselineInterpreter !allowsCompilation branch only spews: delete or assert
+-[x] recordSelfHostedBaselineCorpus out-params: both callers ignore them; stale header comment
+-[x] JS::MaybeRecordAOTSelfHostedBaselineCorpus: public API with no callers; delete
+-[x] aotSkipBaselineFn: dead legacy inverse of useAOTBaseline; delete
+-[x] aotRecordSelfHosted JitOption: shell flag bypasses it; delete
+-[x] aotEnforce and aotOnly: two bools with an illegal both-set state; make one enum
+-[ ] useAOTIC and useAOTBaseline Maybe<bool>: overlap with --aot; simplify
+-[ ] dumpAOTBlinterp and dumpAOTBaseline: validation-only knobs; keep or delete
+-[ ] std::string members on DefaultJitOptions: reconsider
+-[ ] Shell flips spectre defaults under ENABLE_JS_AOT: reconsider, recording guidance already says pass --spectre-mitigations=on
+-[x] missBehavior derived from two booleans: make the option the enum directly
+-[ ] Upstream behavior changes beyond AOT: profiler enter moved after frame init in emitPrologue and emit_Resume, batch dispatch rerouted in BaselineCompileImpl, CanEnterBaselineJIT disables on CantCompile, bumpPointerAllocate computed header; justify or split out each
+-[ ] Table base stored in every baseline frame in AOT builds: cost when AOT is off; reconsider
+-[x] populateAOTIndirectionTable lives in Ion.cpp with about 25 includes and three TODOs: move to an AOT file
+-[x] Public JitRuntime preamble fields: gone with the registry
+-[ ] Naming outside SM vocabulary: extractAOTMetadata, courier register, blinterp in flag names; rename
+-[x] AOTSlotName returns Unknown: make it exhaustive
+-[x] Designated initializers: AOTBlobFileHeader fill in recorder, md.cacheKind fills in LookupOrCompileStub
+-[x] Comment noise: narrative assert messages naming identifiers in Jit.cpp and JSScript.cpp, baselineInterpreterEntryAddr paragraph, doc blocks on JitOptions fields, slot table TODO
+-[x] Image layout: identity in the header, derivable offsets dropped, show-image uses the packer's read_image (b60723572af3)
+-[x] textOffset alignment: C++ asserts CodeAlignment
+-[ ] .aotb section order not in schema: hand-coded in AOTRecorder::record parts[] and Blob.__init__; put in schema
+-[x] Blob reads magic and version with a literal struct format: derive from schema
+-[x] Format constants bypass schema: generate_format_header emits a hand-picked six, link_site_width never reaches C++; emit all generically
+-[ ] AOTImageIncbin.cpp hardcodes .balign 4096 and -4: use generated constants
+-[x] aot_build_identity[32] literal in generated cpp and AOTImage.cpp: use one constant
+-[x] Three type tables in GenerateAOTImage.py: PRIMITIVES, WIRE_TYPES, inline size map; collapse
+-[x] Key type names spelled in validate_schema and AOTImageFormat.validate: collapse
+-[x] load_yaml runs the Preprocessor on a YAML with no directives: drop
+-[x] reserved header fields only checked for zero: drop
+-[x] Hand-bumped image_version and blob_file_version: derive from a schema hash
+-[x] Packer re-validates same-build output: Blob.__init__ checks, SHA1 recompute, overlap checks repeated in encode_relocs, seven-field conflict compare; collapse to asserts
+-[x] Packer raises ValueError and prints warnings: assert or fail hard
+-[x] SelectAOTCorpus.py: unreferenced; delete
+-[x] recursivemake.py basename sniffing for AOTImageIncbin.o with six hardcoded deps and inline rule: replace with an explicit moz.build or configure construct
+-[x] Packed image overwrites a GeneratedFile output in the objdir: any regeneration silently reverts to empty; make the image an explicit build input
+-[x] mach_commands importlib and sys.path hack for the packer: import properly
+-[x] mach_commands catches AmberMonkeyError, OSError, ValueError everywhere: let tracebacks through
+-[x] mach ambermonkey build-image duplicates pack plus relink and forces a full rebuild: delete
+-[x] mach ambermonkey test hardcodes /tmp: use objdir or a temp dir
+-[ ] Stale tree README says fork of v146.0.1: update
+-[ ] Non-AOT shell build unverified since 11-29 ifdef audit (entry_ and table address members now in every build, loadJitZone); needs build-shell-debug
+-[ ] --aot-only fails cacheir/bound-function-trial-inlining.js and profiler/frame-line-column-numbers.js: confirm pre-existing, or mark the tests incompatible
+-[ ] ICAttachResultIsHandled plus nested spew at seven fallback sites: find an honest shape
